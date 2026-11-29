@@ -15,9 +15,11 @@ A ideia não é só refazer os labs do livro. Em cada capítulo, levo o método 
 
 Amostra de 22 pregões, de 20/10 a 19/11/2026. Premissas, limitações e números completos estão em cada relatório.
 
-- **A direção do próximo minuto não é previsível com estes dados.** Nem o fluxo de agressão, nem os retornos passados, nem o outro ativo: nenhum dos 18 testes de antecipação sobrevive à correção para testes múltiplos, e os modelos dos capítulos 2 e 3 ficam com R² fora da amostra entre −0,4% e +0,1%, ou seja, empatam com prever a média ([exploração](relatorios/00_exploracao_wdo_win.md), [cap. 2](relatorios/ch02_statistical_learning.md), [cap. 3](relatorios/ch03_linear_regression.md)).
+- **A direção do próximo minuto não é previsível com estes dados.** Nem o fluxo de agressão, nem os retornos passados, nem o outro ativo: nenhum dos 18 testes de antecipação sobrevive à correção para testes múltiplos, e os modelos dos capítulos 2 e 3 ficam com R² fora da amostra entre −0,4% e +0,1%, ou seja, empatam com prever a média. Nos classificadores do cap. 4, só o sinal do movimento do WDO mostra uma reversão no treino, compatível com o *bid-ask bounce*, que não melhora a classificação no teste ([exploração](relatorios/00_exploracao_wdo_win.md), [cap. 2](relatorios/ch02_statistical_learning.md), [cap. 3](relatorios/ch03_linear_regression.md), [cap. 4](relatorios/ch04_classification.md)).
 - **A intensidade do próximo minuto é previsível, e o efeito é medido com precisão.** Cada bp de \|retorno\| num minuto acrescenta cerca de 0,3 bp ao seguinte, com estatística t de 13 a 14 mesmo com erros-padrão robustos. Com horário e defasagens, o R² fora da amostra chega a 13% no WDO e de 22% a 24% no WIN ([cap. 3](relatorios/ch03_linear_regression.md), [cap. 2](relatorios/ch02_statistical_learning.md)).
 - **Uma regressão linear bem especificada compete com o KNN.** Ela vence no WDO e fica de 2 a 3 pontos atrás no WIN, conforme a especificação, contra um KNN com o K escolhido olhando o teste ([cap. 3](relatorios/ch03_linear_regression.md)).
+- **Classificar minutos agitados funciona, com ganho modesto, e nenhum método domina.** Sem nada escolhido olhando o teste, a logística erra 3 pontos a menos que o melhor chute constante (AUC de 0,67 a 0,68). Logística, LDA, QDA, naive Bayes e KNN ficam a até 1,5 ponto um do outro; com poucos dados de treino, o naive Bayes ganha ([cap. 4](relatorios/ch04_classification.md)).
+- **Em eventos raros, o limiar e a calibração pesam mais que o método.** Com o limiar padrão de 0,5, o modelo identifica 6% dos minutos extremos do WDO; com 0,05, 65%. A AUC de 0,78 se mantém no teste, mas no WIN as probabilidades ficaram 3,5 vezes acima da frequência realizada, porque o teste foi mais calmo que o treino ([cap. 4](relatorios/ch04_classification.md)).
 - **O volume é concentrado em poucos negócios e poucas corretoras.** Os 1% maiores negócios carregam 24% do volume do WDO; as 5 maiores corretoras fazem 69% do volume do WDO e 84% do WIN. Os maiores negócios têm as características de ofertas diretas ([exploração](relatorios/00_exploracao_wdo_win.md)).
 - **Caudas gordas e poucos eventos dominantes.** A curtose dos retornos de 1 minuto é 15 (WDO) e 21 (WIN), e um único pregão (26/10) concentra a maioria dos minutos mais influentes nas regressões; por isso as análises aparecem com e sem esse dia ([exploração](relatorios/00_exploracao_wdo_win.md), [cap. 3](relatorios/ch03_linear_regression.md)).
 - **Com um mês de dados, parte dos resultados ainda muda com a amostra.** Dois pregões a mais mudaram o ranking dos modelos do cap. 2 e o único teste de antecipação abaixo de 0,05 ([cap. 2](relatorios/ch02_statistical_learning.md), [exploração](relatorios/00_exploracao_wdo_win.md)).
@@ -28,7 +30,7 @@ Amostra de 22 pregões, de 20/10 a 19/11/2026. Premissas, limitações e número
 |---|---|---|---|
 | 2 | Statistical Learning | Exploração dos dados: volume intradiário, caudas, autocorrelação, fluxo × retorno | ✅ aulas (19/11/2026); exploração no [notebook 00](notebooks/00_exploracao_wdo_win.ipynb); f(X), viés-variância, dimensionalidade e Bayes no [notebook do cap. 2](notebooks/ch02_statistical_learning.ipynb) |
 | 3 | Regressão linear | Intensidade e direção do próximo minuto: testes t e F, intervalos, dummies de horário, interações, diagnósticos e erros robustos | ✅ aulas (22/11/2026); inferência e diagnósticos no [notebook do cap. 3](notebooks/ch03_linear_regression.ipynb) |
-| 4 | Classificação | Direção do próximo movimento: logística, LDA/QDA, Naive Bayes, KNN contra um baseline ingênuo | ⬜ |
+| 4 | Classificação | Agitação, eventos extremos e direção do próximo minuto; número de negócios: logística (simples, múltipla, multinomial), caso-controle, LDA/QDA, naive Bayes, KNN, limiar e ROC, Poisson | ✅ aulas (28/11/2026); todos os métodos do capítulo no [notebook do cap. 4](notebooks/ch04_classification.ipynb) |
 | 5 | Reamostragem | k-fold × *walk-forward*: medir o vazamento de informação do futuro; bootstrap de métricas | ⬜ |
 | 6 | Regularização | Ridge/Lasso com dezenas de features (lags, fluxo, horário, WIN→WDO) | ⬜ |
 | 7 | Não linearidade | Splines/GAM: efeito do horário do dia e efeito não linear do fluxo | ⬜ |
@@ -56,6 +58,7 @@ Cada estudo tem uma nota com as perguntas respondidas, as premissas, os achados 
 | Exploração dos dados de WDO e WIN | [relatorios/00_exploracao_wdo_win.md](relatorios/00_exploracao_wdo_win.md) | [notebook 00](notebooks/00_exploracao_wdo_win.ipynb) |
 | Cap. 2: Statistical Learning | [relatorios/ch02_statistical_learning.md](relatorios/ch02_statistical_learning.md) | [notebook do cap. 2](notebooks/ch02_statistical_learning.ipynb) |
 | Cap. 3: Regressão linear | [relatorios/ch03_linear_regression.md](relatorios/ch03_linear_regression.md) | [notebook do cap. 3](notebooks/ch03_linear_regression.ipynb) |
+| Cap. 4: Classificação | [relatorios/ch04_classification.md](relatorios/ch04_classification.md) | [notebook do cap. 4](notebooks/ch04_classification.ipynb) |
 
 ## Dados
 
@@ -98,7 +101,7 @@ src/
   b3_loader.py   # lê um .zip, filtra WDO/WIN, remove cancelados, monta timestamps
   features.py    # vencimento principal, tick rule, leilões, proxy de negócios diretos, barras, defasagens, retornos futuros
   corretoras.py  # código da corretora -> nome curto (lista oficial de participantes da B3)
-  dataset.py     # features, alvos e divisão treino/teste dos capítulos 2 e 3
+  dataset.py     # features, alvos e divisão treino/teste dos capítulos 2 a 4
   pipeline.py    # processa um pregão por vez: data/raw/*.zip -> data/processed/*.parquet
   manifesto.py   # lista dos pregões usados, com o SHA-256 de cada arquivo da B3
   executar.py    # refaz tudo: testes, pipeline, comparação com o manifesto e notebooks
@@ -109,6 +112,7 @@ notebooks/
   00_exploracao_wdo_win.ipynb
   ch02_statistical_learning.ipynb
   ch03_linear_regression.ipynb
+  ch04_classification.ipynb
   chXX_*.ipynb   # um por capítulo do curso
 data/            # (não versionado) raw/ = .zip da B3, processed/ = parquet
 ```
@@ -136,7 +140,7 @@ e abra `notebooks/00_exploracao_wdo_win.ipynb`. Os notebooks leem os Parquet de 
 
 ```bash
 python -m pytest                              # testes de src/ (~2 s; não precisam dos dados da B3)
-python -m src.executar                        # testes + pipeline + comparação com o manifesto + os 3 notebooks (~25 min)
+python -m src.executar                        # testes + pipeline + comparação com o manifesto + os 4 notebooks (~30 min)
 python -m src.executar --atualizar-manifesto  # depois de revisar os textos, registra a amostra nova
 ```
 

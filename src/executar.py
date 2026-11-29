@@ -25,7 +25,8 @@ from nbclient import NotebookClient
 from src import manifesto
 from src.pipeline import ROOT_DIR, build
 
-NOTEBOOKS = ["00_exploracao_wdo_win.ipynb", "ch02_statistical_learning.ipynb", "ch03_linear_regression.ipynb"]
+NOTEBOOKS = ["00_exploracao_wdo_win.ipynb", "ch02_statistical_learning.ipynb", "ch03_linear_regression.ipynb",
+             "ch04_classification.ipynb"]
 
 
 def rodar_testes() -> None:

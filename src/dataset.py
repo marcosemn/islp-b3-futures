@@ -1,5 +1,5 @@
-"""Conjunto de modelagem dos capítulos 2 e 3: features conhecidas no fechamento do minuto t
-e alvos do minuto t+1, com a mesma divisão treino/teste nos dois capítulos."""
+"""Conjunto de modelagem dos capítulos 2 a 4: features conhecidas no fechamento do minuto t
+e alvos do minuto t+1, com a mesma divisão treino/teste em todos os capítulos."""
 
 from __future__ import annotations
 
@@ -8,13 +8,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.features import add_forward_return, add_lags
+from src.features import add_forward_return, add_lags, trading_segments
 from src.pipeline import PROCESSED_DIR, load
 
 # Tudo conhecido no fechamento do minuto t (retornos em bps)
 FEATURES = ["ret", "ret_l1", "ret_l2", "abs_ret", "abs_ret_l1", "abs_ret_l2", "imbalance", "log_vol", "minuto"]
-# Alvos do minuto t+1: direção (fwd) e intensidade (abs_fwd), em bps
-ALVOS = ["fwd", "abs_fwd"]
+# Alvos do minuto t+1: direção (fwd) e intensidade (abs_fwd), em bps, e número de negócios (contagem, cap. 4)
+ALVOS = ["fwd", "abs_fwd", "negocios_fwd"]
 
 
 def montar(barras: pd.DataFrame) -> pd.DataFrame:
@@ -24,6 +24,7 @@ def montar(barras: pd.DataFrame) -> pd.DataFrame:
     b["ret"] = b["ret"] * 1e4
     b["fwd"] = b["fwd_ret_1"] * 1e4
     b["abs_ret"], b["abs_fwd"] = b["ret"].abs(), b["fwd"].abs()
+    b["negocios_fwd"] = b["n_trades"].groupby(trading_segments(b.index)).shift(-1)
     b = add_lags(add_lags(b, "ret", 2), "abs_ret", 2)
     b["log_vol"] = np.log(b["volume"])
     b["minuto"] = (b.index.hour - 9) * 60 + b.index.minute

@@ -77,7 +77,7 @@ Decomposição medida por simulação, em bps², com 200 conjuntos de treino de 
 
 ## Apêndice técnico
 
-**Dados.** Barras de 1 minuto do pipeline (ver [nota do notebook 00](00_exploracao_wdo_win.md)). `src/dataset.py` concentra a preparação usada nos capítulos 2 e 3: `montar` (features e alvos de um ativo), `carregar` (todos os ativos) e `dividir` (treino e teste por data). No treino, 8.469 minutos de WDO e 8.392 de WIN; no teste, 3.962 e 3.923.
+**Dados.** Barras de 1 minuto do pipeline (ver [nota do notebook 00](00_exploracao_wdo_win.md)). `src/dataset.py` concentra a preparação usada nos capítulos 2 a 4: `montar` (features e alvos de um ativo), `carregar` (todos os ativos) e `dividir` (treino e teste por data). No treino, 8.469 minutos de WDO e 8.392 de WIN; no teste, 3.962 e 3.923.
 
 **Modelos e métodos.**
 

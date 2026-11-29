@@ -1,4 +1,4 @@
-"""Conjunto de modelagem dos capítulos 2 e 3: sem look-ahead e com divisão por data."""
+"""Conjunto de modelagem dos capítulos 2 a 4: sem look-ahead e com divisão por data."""
 
 import numpy as np
 import pandas as pd
@@ -59,3 +59,18 @@ def test_dividir_por_data():
     treino, teste = dividir(dados, frac_treino=0.7)
     assert len(treino["WDO"]) == 7 and len(teste["WDO"]) == 3
     assert treino["WDO"].index.max() < teste["WDO"].index.min()
+
+
+def test_alvo_de_contagem_e_o_numero_de_negocios_do_minuto_seguinte():
+    # minuto i tem i+1 negócios, para que cada minuto tenha uma contagem diferente
+    rng = np.random.default_rng(1)
+    ts = [m + pd.Timedelta(seconds=s) for i, m in enumerate(pd.date_range("2026-11-17 09:00", periods=8, freq="1min"))
+          for s in range(i + 1)]
+    negocios = pd.DataFrame({"ts": ts, "price": 100 + np.cumsum(rng.choice([-0.5, 0.5], len(ts))),
+                             "qty": 1, "buyer": "1", "seller": "2"})
+    barras = time_bars(negocios)
+    d = montar(barras)
+    assert len(d) > 0
+    for t, linha in d.iterrows():
+        seguinte = barras.index[barras.index.get_loc(t) + 1]
+        assert linha["negocios_fwd"] == barras.loc[seguinte, "n_trades"] == barras.loc[t, "n_trades"] + 1

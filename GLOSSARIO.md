@@ -2,7 +2,7 @@
 
 Conceitos de mercado, microestrutura e estatística que aparecem neste estudo. Cada um tem o que é, por que importa aqui e onde aparece no repositório. A lista cresce conforme novos conceitos entram no código.
 
-**Sumário:** [Mercado e contratos](#mercado-e-contratos) · [Microestrutura](#microestrutura) · [Retornos e estatística descritiva](#retornos-e-estatística-descritiva) · [Regressão e inferência](#regressão-e-inferência) · [Aprendizado estatístico (ISLP cap. 2)](#aprendizado-estatístico-islp-cap-2) · [Regressão linear (ISLP cap. 3)](#regressão-linear-islp-cap-3) · [Validação de modelos](#validação-de-modelos)
+**Sumário:** [Mercado e contratos](#mercado-e-contratos) · [Microestrutura](#microestrutura) · [Retornos e estatística descritiva](#retornos-e-estatística-descritiva) · [Regressão e inferência](#regressão-e-inferência) · [Aprendizado estatístico (ISLP cap. 2)](#aprendizado-estatístico-islp-cap-2) · [Regressão linear (ISLP cap. 3)](#regressão-linear-islp-cap-3) · [Classificação (ISLP cap. 4)](#classificação-islp-cap-4) · [Validação de modelos](#validação-de-modelos)
 
 ---
 
@@ -89,7 +89,8 @@ Um jeito de **estimar** o agressor quando os dados não o informam (Lee & Ready,
 - **Aqui:** coluna `imbalance` das barras de 1 minuto.
 
 ### Bid-ask bounce
-Mesmo com o "preço justo" parado, os negócios alternam entre o bid e o ask, e o preço observado oscila. Isso cria uma **autocorrelação negativa artificial** nos retornos de prazo muito curto.
+Mesmo com o "preço justo" parado, os negócios alternam entre o bid e o ask, e o preço observado oscila. Isso cria uma **autocorrelação negativa artificial** nos retornos de prazo muito curto (Roll, 1984).
+- **Aqui:** no [cap. 4](notebooks/ch04_classification.ipynb), entre os minutos do WDO que se moveram, um minuto de alta tende a ser seguido de queda (p-valor < 0,0001 no treino), o padrão esperado do *bid-ask bounce*. Confirmar a causa exigiria o livro de ofertas, que os dados não têm.
 
 ### Barras de tempo e OHLC
 Agrupar os negócios em intervalos fixos (aqui, 1 minuto) e resumir cada um em **O**pen, **H**igh, **L**ow e **C**lose (abertura, máxima, mínima e fechamento), mais volume e número de negócios.
@@ -298,6 +299,87 @@ Combina resíduo e alavancagem e mede quanto os coeficientes mudam se a observa�
 ### Colinearidade e VIF
 Colinearidade é quando features são tão correlacionadas que o modelo não consegue separar o efeito de cada uma, e os erros-padrão explodem. O **VIF** (*variance inflation factor*) diz quantas vezes a variância de um coeficiente aumenta por causa disso; o livro considera problemático acima de 5 a 10.
 - **Aqui:** o VIF fica entre 1,0 e 1,7 nas 9 features. Não há colinearidade séria; a mudança do coeficiente do volume no WIN é confusão.
+
+---
+
+## Classificação (ISLP cap. 4)
+
+### Modelo de probabilidade linear
+Regressão linear com Y codificado como 0 ou 1. A previsão estima P(Y = 1 | X), mas pode sair abaixo de 0 ou acima de 1. Com três ou mais classes, codificá-las como números impõe uma ordem e um espaçamento arbitrários.
+- **Aqui:** 21% a 24% das previsões para `extremo` ficam abaixo de zero; com três classes, trocar a ordem da codificação muda a previsão de quase todos os minutos.
+
+### Regressão logística
+Modela a probabilidade de uma classe com uma curva em S, sempre entre 0 e 1: $p(X) = e^{\beta_0 + \beta_1 X} / (1 + e^{\beta_0 + \beta_1 X})$. Equivale a dizer que o log da chance é linear em X.
+- **Aqui:** a chance de o próximo minuto ser agitado cresce com o \|retorno\| atual; a curva acompanha os dados até o percentil 99.
+
+### Chance (*odds*), log da chance (*logit*) e razão de chances
+A **chance** é $p/(1-p)$: chance 1 é 50%, chance 3 é 75%. O **log da chance** (*log-odds* ou *logit*) vai de −∞ a +∞. Na logística, cada unidade a mais de X **multiplica a chance** por $e^{\beta}$, a **razão de chances**. O efeito sobre a probabilidade não é constante: depende de onde se está na curva.
+- **Aqui:** cada bp de \|retorno\| atual multiplica a chance de agitação por 1,18 (WDO) e 1,10 (WIN).
+
+### Máxima verossimilhança
+Escolhe os parâmetros que tornam os dados observados mais prováveis. Na logística, não há fórmula fechada: o computador procura o máximo da log-verossimilhança, que é uma função côncava (um único pico). Na regressão linear com erros normais, coincide com os mínimos quadrados.
+
+### Teste de razão de verossimilhança
+Compara a log-verossimilhança $\ell$ de dois modelos encaixados: $2(\ell_\text{maior} - \ell_\text{menor})$ segue uma qui-quadrado com tantos graus de liberdade quantos parâmetros a mais. É o análogo do teste F para modelos estimados por máxima verossimilhança.
+
+### Teste de Wald
+Testa se um ou vários coeficientes são zero usando as estimativas e sua matriz de covariância. Ao contrário do teste de razão de verossimilhança, aceita erros-padrão robustos (HAC).
+- **Aqui:** o teste de "sobe × cai" do cap. 4 é um teste de Wald com erros HAC.
+
+### Amostragem caso-controle
+Em eventos raros, usar todos os casos e só uma amostra dos controles. Os coeficientes das features continuam corretos; só o intercepto fica deslocado, por $\log\frac{\pi}{1-\pi} - \log\frac{\tilde\pi}{1-\tilde\pi}$ ($\pi$: fração de casos na população; $\tilde\pi$: na amostra). Os ganhos de precisão diminuem a cada controle a mais por caso.
+- **Aqui:** no WIN, com 1 controle por caso e o intercepto corrigido, o modelo prevê 5,3% de extremos, contra 5,0% reais; o erro-padrão é ~2 vezes o de todos os minutos, e com 10 controles por caso fica 11% acima.
+
+### Logística multinomial e softmax
+Extensão da logística para K classes. Na versão com **classe de referência**, cada outra classe tem uma equação para o log da chance contra a referência. Na versão **softmax**, cada classe tem seus coeficientes, sem referência. As duas dão as mesmas probabilidades; só os coeficientes mudam.
+- **Aqui:** trocar a referência de `parado` para `cai` não muda nenhuma probabilidade prevista.
+
+### Modelo generativo e teorema de Bayes
+Em vez de modelar P(Y | X) diretamente, modela como X se distribui dentro de cada classe, $f_k(x)$, e a fração de cada classe, $\pi_k$ (a probabilidade *a priori*). O teorema de Bayes junta as duas partes: $P(Y=k \mid X=x) = \pi_k f_k(x) / \sum_l \pi_l f_l(x)$. LDA, QDA e naive Bayes são modelos generativos.
+
+### Análise discriminante linear (LDA)
+Modelo generativo que supõe X normal (multivariada) em cada classe, com médias diferentes e a **mesma** matriz de covariância. A fronteira entre classes é linear. Com duas classes e uma feature, a fronteira é $(\mu_0+\mu_1)/2 + \frac{\sigma^2}{\mu_1-\mu_0}\log\frac{\pi_0}{\pi_1}$; com classes do mesmo tamanho, é a média de X.
+- **Aqui:** apesar de o \|retorno\| ser muito assimétrico, o LDA dá quase o mesmo log da chance que a logística (correlação de 0,997 e 0,998 no teste).
+
+### Discriminante de Fisher
+Com K classes, o LDA encontra K − 1 direções que melhor separam as médias das classes em relação à variação dentro delas. Projetar os dados nessas direções dá um gráfico em que classes separáveis aparecem como nuvens distintas.
+- **Aqui:** para a direção do próximo minuto, as três nuvens se sobrepõem por inteiro.
+
+### Análise discriminante quadrática (QDA)
+Como o LDA, mas com uma matriz de covariância por classe. A fronteira vira quadrática. É mais flexível e tem muito mais parâmetros (com 9 features, 45 variâncias e covariâncias por classe), então precisa de mais dados.
+
+### Naive Bayes
+Modelo generativo que supõe as features **independentes dentro de cada classe**: $f_k(x)$ vira o produto das distribuições de cada feature, que podem ser normais ou estimadas sem forma imposta (por exemplo, por histograma). A hipótese raramente é verdadeira, mas reduz muito a variância.
+- **Aqui:** a hipótese é falsa (correlações de 0,22 a 0,48 dentro das classes), e mesmo assim o naive Bayes é o melhor método com poucos dados de treino.
+
+### Matriz de confusão
+Tabela que cruza a classe real com a prevista. Separa os dois tipos de erro: **falso positivo** (marcar como positivo o que não era) e **falso negativo** (deixar passar um positivo).
+
+### Sensibilidade, especificidade e precisão
+**Sensibilidade:** fração dos positivos reais que o modelo marcou. **Especificidade:** fração dos negativos reais que ele deixou de marcar. **Precisão:** fração dos marcados que eram positivos. A taxa de falsos positivos é 1 − especificidade.
+
+### Limiar de decisão
+A probabilidade a partir da qual o modelo marca "positivo". Com 0,5, minimiza o erro total; em eventos raros, isso costuma deixar passar quase todos os positivos. Baixar o limiar troca falsos negativos por falsos positivos; o limiar certo depende do custo de cada erro.
+- **Aqui:** com 0,5, o modelo identifica 6% dos minutos extremos do WDO; com 0,05, 65%, ao custo de marcar 29% dos minutos.
+
+### Curva ROC e AUC
+A **curva ROC** mostra a sensibilidade contra a taxa de falsos positivos para todos os limiares. A **AUC** é a área sob ela: 0,5 é um chute, 1 é separação perfeita. Também é a probabilidade de um positivo sorteado receber probabilidade maior que um negativo sorteado. Não depende do limiar nem do nível das probabilidades, só da ordem.
+- **Aqui:** AUC de 0,78 para `extremo` e de 0,67 a 0,68 para `agitado`.
+
+### Separação perfeita
+Quando uma feature separa as classes sem erro, a verossimilhança da logística cresce sem limite com o coeficiente: não existe máximo, e as estimativas e os erros-padrão explodem. O LDA não tem esse problema, mas depende da hipótese de normalidade para pôr a fronteira no lugar certo.
+- **Aqui:** num alvo separado de propósito, o coeficiente da logística vai a 2.774 (erro-padrão de 3.118), e a fronteira do LDA, puxada pela assimetria, erra 16% no treino.
+
+### Modelo linear generalizado (GLM) e função de ligação
+Família que inclui as regressões linear, logística e de Poisson: Y vem de uma distribuição conhecida (normal, Bernoulli, Poisson), e uma função da média de Y, a **função de ligação** (identidade, logit, log), é linear nas features. A estimação é por máxima verossimilhança.
+
+### Regressão de Poisson
+GLM para contagens: Y segue uma Poisson com média $\lambda(X)$, e $\log\lambda(X)$ é linear em X. As previsões são sempre positivas, e cada unidade a mais de uma feature multiplica a média por $e^{\beta}$. A Poisson supõe variância igual à média.
+- **Aqui:** o número de negócios do próximo minuto, com elasticidade de ~0,5 em relação ao número de negócios do minuto atual.
+
+### Sobredispersão
+Quando a variância de uma contagem é maior que a média, contra o que a Poisson supõe. Os coeficientes continuam válidos, mas os erros-padrão da Poisson ficam pequenos demais, por um fator próximo da raiz da dispersão (qui-quadrado de Pearson / graus de liberdade). Corrige-se com erros-padrão robustos ou com a quase-Poisson.
+- **Aqui:** a variância do número de negócios é de 909 (WDO) a 5.755 (WIN) vezes a média, e os erros-padrão da Poisson são de 18 a 67 vezes menores que os HAC.
 
 ---
 
