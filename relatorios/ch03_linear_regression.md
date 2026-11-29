@@ -54,7 +54,7 @@ Não. Há heterocedasticidade forte, outliers de 5 a 6 vezes a frequência de um
 - **O horário tem formato próprio em cada ativo.** As faixas, juntas, são significativas (F = 14,3 no WDO e 22,1 no WIN). No WDO, a agitação cai a partir das 12h (−0,5 a −0,8 bp em relação à primeira meia hora). No WIN, a faixa das 10h às 12h é mais agitada que a abertura (+1,2 bp), o mesmo formato do volume.
 - **O dia 26/10 foi mais agitado do que o \|retorno\| de cada minuto indica:** +2,2 bps no WDO e +4,8 bps no WIN.
 - **A interação \|retorno\| × volume tem sinais opostos:** +0,043 no WDO (p-valor 0,006) e −0,092 no WIN (p-valor 0,0002).
-- **No WIN, a relação acelera nos extremos:** o termo quadrático é positivo (p-valor 0,0007). Isso confirma, com outro método, que a curva real não achata (cap. 2). No WDO, o termo só é significativo sem 26/10 (p-valor 0,03).
+- **No WIN, a relação acelera nos extremos:** o termo quadrático é positivo (p-valor 0,0007). Isso confirma, com outro método, que a curva real não achata (cap. 2). No WDO, o termo não é significativo (p-valor 0,25); num modelo sem a dummy de 26/10, passa a ser quando esse dia sai da amostra (p-valor 0,03).
 - **Significativo no treino não garante previsão melhor.** O R² fora da amostra do WIN cai de 12,0% para 10,6% quando entra a interação, que tem p-valor de 0,0002 no treino. Já o R² do treino sobe sempre que se acrescenta um termo.
 
 ### A5. Diagnóstico do modelo

@@ -26,7 +26,7 @@ Não. A maioria dos negócios é de 1 contrato (68% no WDO e 58% no WIN), mas el
 5. **O dia 26/10 fica na amostra.** É o pregão seguinte ao 2º turno da eleição presidencial, com abertura de +9,2% no WDO e −14,9% no WIN. *Testado:* caudas e autocorrelação são mostradas com e sem esse dia.
 6. **Erros-padrão robustos.** Todas as regressões usam erros-padrão HAC (Newey-West), que levam em conta a variância que muda no tempo e a correlação entre minutos vizinhos. Com 18 testes, a significância exige o critério de Bonferroni (p-valor abaixo de 0,05/18 ≈ 0,003).
 7. **Limpeza do arquivo.** Negócios cancelados (o original e o cancelamento) e linhas com data diferente do pregão são excluídos. Só existe a sessão regular nos dados.
-8. **Os resultados descrevem este período.** Pouco mais de um mês de dados, com dois choques fortes (26/10 e 19/11), não sustenta conclusões sobre outros regimes de mercado.
+8. **Os resultados descrevem este período.** Pouco mais de um mês de dados, com dois choques fortes (26/10 e 19/11) e uma inversão de tendência na última semana (em 26/11, o WIN subiu 6,7% e o WDO caiu 3,0% no dia), não sustenta conclusões sobre outros regimes de mercado.
 
 ![Preços de WDO e WIN no período](../figures/precos_wdo_win.png)
 
