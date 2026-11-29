@@ -7,7 +7,7 @@
 ## Perguntas respondidas
 
 **1. A direção do próximo minuto é previsível com estas features?**
-Não. Nenhum modelo de regressão tem R² fora da amostra positivo (o melhor fica em −0,03% no WDO e −0,10% no WIN), e o classificador KNN não bate de forma confiável o chute de prever sempre a mesma classe ([A1](#a1-fx-e-erro-irredutível), [A3](#a3-flexibilidade-e-erro-de-teste) e [A5](#a5-classificação)).
+Não. O melhor modelo de regressão tem R² fora da amostra de 0,00% (WDO) e −0,04% (WIN), ou seja, empata com prever a média, e o classificador KNN não bate de forma confiável o chute de prever sempre a mesma classe ([A1](#a1-fx-e-erro-irredutível), [A3](#a3-flexibilidade-e-erro-de-teste) e [A5](#a5-classificação)).
 
 **2. Um modelo mais flexível prevê melhor a intensidade do próximo minuto?**
 Não necessariamente. No WDO, a regressão linear ganha do melhor KNN (15,7% contra 12,9% de R² fora da amostra). No WIN, o KNN fica à frente (12,3% contra 9,8%), mas com o K escolhido olhando o próprio teste ([A3](#a3-flexibilidade-e-erro-de-teste) e [A7](#a7-interpretabilidade-e-estabilidade)).
@@ -62,7 +62,7 @@ Decomposição medida por simulação, em bps², com 200 conjuntos de treino de 
 ### A5. Classificação
 - **A referência é o melhor chute constante:** prever sempre a classe que erra menos no teste. Em três das quatro tarefas, é também a classe mais comum no treino. A exceção é "agitado" no WDO: as classes empatam no treino por construção (corte na mediana), o desempate apontaria "sempre calmo", e esse chute erraria 55,0% no teste, o que exageraria o ganho do KNN.
 - **Direção (sobe, parado, cai):** o KNN erra 53,5% no WDO e 50,2% no WIN, contra 54,5% e 51,4% de prever sempre "sobe". As diferenças, de 1,0 e 1,1 ponto (~1,5 erro-padrão), foram obtidas com o melhor de 10 valores de K escolhido no teste, o que não é evidência de sinal.
-- **Minuto agitado (\|retorno\| acima da mediana do treino):** o KNN erra 39,5% (WDO) e 38,6% (WIN), contra 45,0% e 48,3% de prever sempre "agitado", um ganho de 5,6 e 9,8 pontos. Pela fórmula que supõe minutos independentes, são 8 e 14 erros-padrão; o [cap. 4](ch04_classification.md) mostra que, sorteando pregões inteiros, o erro-padrão contra o chute constante é 2 a 3 vezes maior, e o ganho continua significativo.
+- **Minuto agitado (\|retorno\| acima da mediana do treino):** o KNN erra 39,5% (WDO) e 38,6% (WIN), contra 45,0% e 48,3% de prever sempre "agitado", um ganho de 5,6 e 9,8 pontos. Pela fórmula que supõe minutos independentes, são 8 e 14 erros-padrão. O [cap. 4](ch04_classification.md) mostra que, sorteando pregões inteiros, o erro-padrão do ganho sobre o chute constante é de 2,3 a 2,8 pontos, 3 a 4 vezes o da fórmula; mesmo assim, o ganho do KNN fica acima de 2 erros-padrão (2,4 e 3,5).
 - **O teste foi mais agitado que o treino:** 55% (WDO) e 52% (WIN) dos minutos do teste ficaram acima da mediana de agitação do treino. Com 22 pregões, o teste (11/11 a 19/11) tinha sido mais calmo: 39% a 41%.
 
 ### A6. Probabilidades e o classificador de Bayes
