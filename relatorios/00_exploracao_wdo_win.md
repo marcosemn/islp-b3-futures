@@ -66,7 +66,7 @@ Não. A maioria dos negócios é de 1 contrato (68% no WDO e 58% no WIN), mas el
 ### A5. Distribuição dos retornos
 - **Caudas gordas.** A curtose dos retornos de 1 minuto é 11,9 no WDO e 19,8 no WIN, contra 3 de uma distribuição normal.
 - **Poucos minutos dominam esses números.** No WDO, o maior movimento de 1 minuto foi em 19/11 às 12:03: −47 bps, com 14 vezes o volume do minuto típico do dia, seguido de −30 bps no minuto seguinte. No WIN, os maiores passam de 70 bps (−78 bps em 23/10 e +73 bps em 26/10). Sem 26/10, a curtose do WIN cai para 16,1, enquanto a do WDO sobe um pouco, para 12,0, porque o choque de 19/11 passa a pesar mais. A assimetria do WIN vai de 0,00 para −0,37. Com 22 pregões, a curtose era 14,7 e 20,8: os 5 pregões novos, sem minutos tão extremos, diluíram o peso dos choques.
-- *Limitação:* com pouco mais de um mês de dados, curtose e assimetria de 1 minuto descrevem os poucos eventos extremos do período, não um parâmetro estável.
+- *Limitação:* com pouco mais de um mês de dados, curtose e assimetria de 1 minuto descrevem os poucos eventos extremos do período, não um parâmetro estável. Sorteando pregões no bootstrap, o intervalo de 95% da curtose vai de 8,5 a 16,0 no WDO e de 10,2 a 25,0 no WIN ([cap. 5](ch05_resampling.md)).
 
 ### A6. Autocorrelação
 - **A direção quase não tem memória.** A autocorrelação do retorno no lag 1 é −0,02 (WDO) e +0,02 (WIN). Sem 26/10, o WDO mostra uma reversão pequena (o minuto seguinte devolve em média 3% do movimento), mas ela não é significativa com erros HAC (p-valor 0,06) e equivale a menos de 0,1 bp num minuto típico (o |retorno| típico do WDO fica entre 1,8 e 3,4 bps), contra ~0,9 bp de 1 tick. No WIN, o sinal do lag 1 mudou com os 5 pregões novos (de −0,025 para +0,001 sem 26/10).

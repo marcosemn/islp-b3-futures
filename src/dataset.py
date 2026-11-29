@@ -1,4 +1,4 @@
-"""Conjunto de modelagem dos capítulos 2 a 4: features conhecidas no fechamento do minuto t
+"""Conjunto de modelagem dos capítulos 2 a 5: features conhecidas no fechamento do minuto t
 e alvos do minuto t+1, com a mesma divisão treino/teste em todos os capítulos."""
 
 from __future__ import annotations

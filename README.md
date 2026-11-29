@@ -16,11 +16,13 @@ A ideia não é só refazer os labs do livro. Em cada capítulo, levo o método 
 Amostra de 27 pregões, de 20/10 a 27/11/2026. Premissas, limitações e números completos estão em cada relatório.
 
 - **A direção do próximo minuto não é previsível com estes dados.** Nem o fluxo de agressão, nem os retornos passados, nem o outro ativo: nenhum dos 18 testes de antecipação passa nem de \|t\| > 1,96, e os modelos dos capítulos 2 e 3 ficam com R² fora da amostra entre −0,45% e 0,00%, ou seja, empatam com prever a média. Nos classificadores do cap. 4, o sinal do movimento mostra reversões significativas no treino, do retorno no WDO (compatível com o *bid-ask bounce*) e do fluxo no WIN, que não melhoram a classificação no teste ([exploração](relatorios/00_exploracao_wdo_win.md), [cap. 2](relatorios/ch02_statistical_learning.md), [cap. 3](relatorios/ch03_linear_regression.md), [cap. 4](relatorios/ch04_classification.md)).
-- **A intensidade do próximo minuto é previsível, e o efeito é medido com precisão.** Cada bp de \|retorno\| num minuto acrescenta cerca de 0,3 bp ao seguinte, com estatística t de 14 a 15 mesmo com erros-padrão robustos. Com horário e defasagens, a regressão linear tem R² fora da amostra entre 14% e 16% no WDO e entre 10% e 13% no WIN ([cap. 3](relatorios/ch03_linear_regression.md), [cap. 2](relatorios/ch02_statistical_learning.md)).
+- **A intensidade do próximo minuto é previsível, e o efeito é medido com precisão.** Cada bp de \|retorno\| num minuto acrescenta cerca de 0,3 bp ao seguinte, com estatística t de 14 a 15 com erros-padrão HAC; sorteando pregões inteiros no bootstrap, o erro-padrão triplica e t cai para 4,5, ainda significativo. Com horário e defasagens, a regressão linear tem R² fora da amostra entre 14% e 16% no WDO e entre 10% e 13% no WIN ([cap. 3](relatorios/ch03_linear_regression.md), [cap. 2](relatorios/ch02_statistical_learning.md)).
 - **O que melhora a previsão é a memória, não o método.** Uma média do \|retorno\| dos últimos 30 minutos (o modelo HAR, referência de mercado para volatilidade) prevê a intensidade melhor que as 9 features dos capítulos 2 a 4: R² fora da amostra de 19% contra 16% no WDO e de 14% contra 10% no WIN ([cap. 4](relatorios/ch04_classification.md)).
 - **Uma regressão linear bem especificada compete com o KNN.** Ela vence no WDO e empata no WIN, contra um KNN com o K escolhido olhando o teste ([cap. 3](relatorios/ch03_linear_regression.md)).
 - **Classificar minutos agitados funciona, mas parte do ganho é saber o nível do dia.** Sem nada escolhido olhando o teste, a logística erra 5 a 10 pontos a menos que o melhor chute constante, de 2,3 a 3,5 erros-padrão com bootstrap por pregão. Num teste por dia (*walk-forward*), o WIN ganha do melhor chute de cada dia em 15 de 18 dias; o WDO, só com o intercepto corrigido pela frequência do pregão anterior (12 de 18). Logística, LDA e KNN ficam a décimos de ponto um do outro; QDA e naive Bayes ficam atrás com muitos dados, e o naive Bayes ganha com poucos ([cap. 4](relatorios/ch04_classification.md)).
 - **Em eventos raros, o limiar e a calibração pesam mais que o método.** Com o limiar padrão de 0,5, o modelo identifica 8% dos minutos extremos do WDO; com 0,10, 48%. A AUC de 0,72 a 0,77 se mantém no teste, mas o nível das probabilidades segue o regime do treino: no WDO, o teste teve 11,3% de minutos extremos, e o modelo previu 8,4% ([cap. 4](relatorios/ch04_classification.md)).
+- **A validação cruzada do livro superestima o desempenho nestes dados.** Sortear minutos estima o R² do KNN de 2,5 a 8 pontos acima do teste, esconde polinômios que explodem num dia novo e puxa a escolha para modelos complexos; validar blocos de pregões fica a 0,7 e 2,4 pontos do teste. Com escolhas honestas, os resultados anteriores se mantêm ([cap. 5](relatorios/ch05_resampling.md)).
+- **Na volatilidade, a dependência dura o pregão inteiro.** O erro-padrão de estatísticas de volatilidade cresce com o tamanho do bloco do bootstrap até o pregão: sorteando pregões, é 9 vezes o do bootstrap comum no \|retorno\| médio. Para a direção, o bootstrap comum basta. Numa simulação GARCH, o bootstrap comum cobre 58% em vez de 95% ([cap. 5](relatorios/ch05_resampling.md)).
 - **O volume é concentrado em poucos negócios e poucas corretoras.** Os 1% maiores negócios carregam 24% do volume do WDO; as 5 maiores corretoras fazem 70% do volume do WDO e 84% do WIN. Os maiores negócios têm as características de ofertas diretas ([exploração](relatorios/00_exploracao_wdo_win.md)).
 - **Caudas gordas e poucos eventos dominantes.** A curtose dos retornos de 1 minuto é 12 (WDO) e 20 (WIN), e um único pregão (26/10) concentra a maioria dos minutos mais influentes nas regressões; por isso as análises aparecem com e sem esse dia ([exploração](relatorios/00_exploracao_wdo_win.md), [cap. 3](relatorios/ch03_linear_regression.md)).
 - **Com pouco mais de um mês de dados, parte dos resultados ainda muda com a amostra.** Indo de 22 para 27 pregões, a comparação entre regressão linear e KNN no WIN virou empate, a ordem dos classificadores com muitos dados mudou, e o único teste de antecipação abaixo de 0,05 deixou de ser. Por isso o cap. 4 já mede a incerteza com bootstrap por pregão e com um teste por dia ([cap. 2](relatorios/ch02_statistical_learning.md), [cap. 4](relatorios/ch04_classification.md), [exploração](relatorios/00_exploracao_wdo_win.md)).
@@ -32,7 +34,7 @@ Amostra de 27 pregões, de 20/10 a 27/11/2026. Premissas, limitações e número
 | 2 | Statistical Learning | Exploração dos dados: volume intradiário, caudas, autocorrelação, fluxo × retorno | ✅ aulas (19/11/2026); exploração no [notebook 00](notebooks/00_exploracao_wdo_win.ipynb); f(X), viés-variância, dimensionalidade e Bayes no [notebook do cap. 2](notebooks/ch02_statistical_learning.ipynb) |
 | 3 | Regressão linear | Intensidade e direção do próximo minuto: testes t e F, intervalos, dummies de horário, interações, diagnósticos e erros robustos | ✅ aulas (22/11/2026); inferência e diagnósticos no [notebook do cap. 3](notebooks/ch03_linear_regression.ipynb) |
 | 4 | Classificação | Agitação, eventos extremos e direção do próximo minuto; número de negócios: logística (simples, múltipla, multinomial), caso-controle, LDA/QDA, naive Bayes, KNN, limiar e ROC, Poisson; referência EWMA/HAR, recalibração, comparação pareada, bootstrap por pregão e walk-forward | ✅ aulas (28/11/2026); todos os métodos do capítulo no [notebook do cap. 4](notebooks/ch04_classification.ipynb) |
-| 5 | Reamostragem | k-fold × *walk-forward*: medir o vazamento de informação do futuro; bootstrap de métricas | ⬜ |
+| 5 | Reamostragem | Conjunto de validação, LOOCV, k-fold com minutos sorteados × blocos de pregões × embargo × *walk-forward*; seleção dentro do fold; bootstrap comum, por blocos, estacionário e por pregões; simulação GARCH; carteira de variância mínima WDO/WIN | ✅ aulas (29/11/2026); todos os temas do capítulo no [notebook do cap. 5](notebooks/ch05_resampling.ipynb) |
 | 6 | Regularização | Ridge/Lasso com dezenas de features (lags, fluxo, horário, WIN→WDO) | ⬜ |
 | 7 | Não linearidade | Splines/GAM: efeito do horário do dia e efeito não linear do fluxo | ⬜ |
 | 8 | Árvores | Random Forest e Boosting; importância de variáveis | ⬜ |
@@ -60,6 +62,7 @@ Cada estudo tem uma nota com as perguntas respondidas, as premissas, os achados 
 | Cap. 2: Statistical Learning | [relatorios/ch02_statistical_learning.md](relatorios/ch02_statistical_learning.md) | [notebook do cap. 2](notebooks/ch02_statistical_learning.ipynb) |
 | Cap. 3: Regressão linear | [relatorios/ch03_linear_regression.md](relatorios/ch03_linear_regression.md) | [notebook do cap. 3](notebooks/ch03_linear_regression.ipynb) |
 | Cap. 4: Classificação | [relatorios/ch04_classification.md](relatorios/ch04_classification.md) | [notebook do cap. 4](notebooks/ch04_classification.ipynb) |
+| Cap. 5: Reamostragem | [relatorios/ch05_resampling.md](relatorios/ch05_resampling.md) | [notebook do cap. 5](notebooks/ch05_resampling.ipynb) |
 
 ## Dados
 
@@ -102,7 +105,7 @@ src/
   b3_loader.py   # lê um .zip, filtra WDO/WIN, remove cancelados, monta timestamps
   features.py    # vencimento principal, tick rule, leilões, proxy de negócios diretos, barras, defasagens, retornos futuros
   corretoras.py  # código da corretora -> nome curto (lista oficial de participantes da B3)
-  dataset.py     # features, alvos e divisão treino/teste dos capítulos 2 a 4
+  dataset.py     # features, alvos e divisão treino/teste dos capítulos 2 a 5
   pipeline.py    # processa um pregão por vez: data/raw/*.zip -> data/processed/*.parquet
   manifesto.py   # lista dos pregões usados, com o SHA-256 de cada arquivo da B3
   executar.py    # refaz tudo: testes, pipeline, comparação com o manifesto e notebooks
@@ -114,6 +117,7 @@ notebooks/
   ch02_statistical_learning.ipynb
   ch03_linear_regression.ipynb
   ch04_classification.ipynb
+  ch05_resampling.ipynb
   chXX_*.ipynb   # um por capítulo do curso
 data/            # (não versionado) raw/ = .zip da B3, processed/ = parquet
 ```
@@ -141,7 +145,7 @@ e abra `notebooks/00_exploracao_wdo_win.ipynb`. Os notebooks leem os Parquet de 
 
 ```bash
 python -m pytest                              # testes de src/ (~2 s; não precisam dos dados da B3)
-python -m src.executar                        # testes + pipeline + comparação com o manifesto + os 4 notebooks (~30 min)
+python -m src.executar                        # testes + pipeline + comparação com o manifesto + os 5 notebooks (~45 min)
 python -m src.executar --atualizar-manifesto  # depois de revisar os textos, registra a amostra nova
 ```
 
@@ -149,7 +153,9 @@ python -m src.executar --atualizar-manifesto  # depois de revisar os textos, reg
 
 ## Cuidados metodológicos
 
-- **Sem k-fold aleatório em série temporal.** A validação é sempre *walk-forward*: treino no passado, teste no futuro.
+- **Sem k-fold com minutos sorteados.** O teste final é sempre um período posterior ao treino. Dentro do treino, a validação cruzada separa blocos de pregões ou usa *walk-forward*; o [cap. 5](relatorios/ch05_resampling.md) mede quanto o k-fold comum superestima o desempenho.
+- **Toda escolha entra na validação.** Seleção de features, K, grau ou especificação são refeitos dentro de cada fold, nunca com todos os dados antes de validar.
+- **Incerteza com dependência.** Erros-padrão de estatísticas de volatilidade vêm de bootstrap por pregões; HAC e bootstrap comum subestimam a incerteza quando o regime dura o dia inteiro.
 - **Retornos não atravessam a noite.** Alvos e defasagens são calculados dentro de cada pregão.
 - **Viés de mineração de dados (cap. 13).** Testar muitos sinais e reportar só o melhor gera falsos positivos. Todos os testes ficam registrados.
 - **Custos.** Um sinal estatisticamente significativo pode não sobreviver ao *spread* e aos emolumentos. Na hora de avaliar, a comparação é sempre contra 1 tick de custo.

@@ -7,7 +7,7 @@
 ## Perguntas respondidas
 
 **1. O \|retorno\| de um minuto tem efeito estatisticamente significativo sobre o \|retorno\| do minuto seguinte?**
-Sim. Cada bp de \|retorno\| atual acrescenta, em média, 0,30 bp (WDO) e 0,35 bp (WIN) ao minuto seguinte, com estatística t de 14 a 15 mesmo com erros-padrão robustos. Mas sozinho ele explica só 9% a 12% da variância ([A1](#a1-o-efeito-do-retorno-atual)).
+Sim. Cada bp de \|retorno\| atual acrescenta, em média, 0,30 bp (WDO) e 0,35 bp (WIN) ao minuto seguinte, com estatística t de 14 a 15 com erros-padrão HAC e de 4,5 com bootstrap por pregões ([cap. 5](ch05_resampling.md)). Mas sozinho ele explica só 9% a 12% da variância ([A1](#a1-o-efeito-do-retorno-atual)).
 
 **2. Alguma combinação das 9 features explica a direção do próximo minuto?**
 Não. O teste F de todas as features tem p-valor de 0,09 (WDO) e 0,06 (WIN), nenhum coeficiente passa na correção para testes múltiplos e o R² fora da amostra é negativo, com e sem os negócios diretos ([A6](#a6-direção-do-próximo-minuto)).
@@ -21,7 +21,7 @@ Não. Há heterocedasticidade forte, outliers de 5 a 6 vezes a frequência de um
 
 1. **Os mesmos dados do cap. 2.** As 9 features e os dois alvos (direção e intensidade do próximo minuto, em bps) vêm de `src/dataset.py`, com a mesma divisão por data.
 2. **Toda a inferência usa só o treino.** Coeficientes, testes e escolhas de especificação são feitos nos 19 primeiros pregões. O teste mede a previsão fora da amostra e nunca é usado para escolher o modelo.
-3. **Erros-padrão HAC (Newey-West) em todos os testes**, com 5 defasagens. *Testado:* o erro-padrão comum aparece ao lado quando a diferença importa; na regressão simples, o HAC é 2,3 a 2,5 vezes maior.
+3. **Erros-padrão HAC (Newey-West) em todos os testes**, com 5 defasagens. *Testado:* o erro-padrão comum aparece ao lado quando a diferença importa; na regressão simples, o HAC é 2,3 a 2,5 vezes maior. O HAC com 5 defasagens não captura a dependência que dura o pregão inteiro: o bootstrap por pregões dá um erro-padrão 3,1 vezes o HAC ([cap. 5](ch05_resampling.md)).
 4. **O horário entra como faixas** (7 faixas, com a primeira meia hora como referência), e o dia 26/10, que está no treino, tem uma *dummy* própria.
 5. **O volume é centralizado na média do treino** nos termos de interação, para que os coeficientes sejam lidos num minuto de volume médio.
 6. **O KNN da comparação final usa o K escolhido no cap. 2**, que foi escolhido olhando o teste. Isso favorece o KNN.
@@ -33,7 +33,7 @@ Não. Há heterocedasticidade forte, outliers de 5 a 6 vezes a frequência de um
 
 ### A1. O efeito do \|retorno\| atual
 - **O efeito é medido com precisão:** 0,30 bp (WDO) e 0,35 bp (WIN) a mais no \|retorno\| seguinte por bp de \|retorno\| atual. O intervalo de confiança de 95% com erros HAC é de [0,25; 0,34] no WDO e [0,30; 0,39] no WIN.
-- **O erro-padrão robusto é mais que o dobro do comum** (no WDO, 0,021 contra 0,009), mas a estatística t continua entre 14 e 15.
+- **O erro-padrão robusto é mais que o dobro do comum** (no WDO, 0,021 contra 0,009), mas a estatística t continua entre 14 e 15. Sorteando pregões inteiros no bootstrap, o erro-padrão do WDO é 0,066, 3,1 vezes o HAC, e t cai para 4,5 ([cap. 5](ch05_resampling.md)).
 - **Significativo não é o mesmo que forte.** O R² é de 8,7% (WDO) e 12,3% (WIN), e o erro típico da reta (RSE) é de 2,5 e 4,2 bps, do tamanho do próprio \|retorno\| típico.
 - **O modelo fala da média, não de um minuto.** Num minuto de 5 bps no WDO, a média do minuto seguinte está entre 3,0 e 3,3 bps, mas o intervalo de previsão para um minuto específico vai de −1,7 a 8,1 bps. O limite negativo, impossível para um \|retorno\|, mostra que a premissa de erros normais não vale.
 

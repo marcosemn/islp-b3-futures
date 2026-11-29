@@ -2,7 +2,7 @@
 
 Conceitos de mercado, microestrutura e estatística que aparecem neste estudo. Cada um tem o que é, por que importa aqui e onde aparece no repositório. A lista cresce conforme novos conceitos entram no código.
 
-**Sumário:** [Mercado e contratos](#mercado-e-contratos) · [Microestrutura](#microestrutura) · [Retornos e estatística descritiva](#retornos-e-estatística-descritiva) · [Regressão e inferência](#regressão-e-inferência) · [Aprendizado estatístico (ISLP cap. 2)](#aprendizado-estatístico-islp-cap-2) · [Regressão linear (ISLP cap. 3)](#regressão-linear-islp-cap-3) · [Classificação (ISLP cap. 4)](#classificação-islp-cap-4) · [Validação de modelos](#validação-de-modelos)
+**Sumário:** [Mercado e contratos](#mercado-e-contratos) · [Microestrutura](#microestrutura) · [Retornos e estatística descritiva](#retornos-e-estatística-descritiva) · [Regressão e inferência](#regressão-e-inferência) · [Aprendizado estatístico (ISLP cap. 2)](#aprendizado-estatístico-islp-cap-2) · [Regressão linear (ISLP cap. 3)](#regressão-linear-islp-cap-3) · [Classificação (ISLP cap. 4)](#classificação-islp-cap-4) · [Reamostragem (ISLP cap. 5)](#reamostragem-islp-cap-5) · [Validação de modelos](#validação-de-modelos)
 
 ---
 
@@ -112,7 +112,7 @@ log(preço atual / preço anterior). Para movimentos pequenos fica quase igual a
 
 ### Curtose e caudas gordas
 A curtose mede o peso das caudas da distribuição, ou seja, a frequência de eventos extremos. A distribuição normal tem curtose 3; acima disso, a distribuição é **leptocúrtica** (caudas gordas).
-- **Aqui:** os retornos de 1 minuto têm curtose 12 (WDO) e 20 (WIN). Movimentos extremos são muito mais comuns do que a normal prevê. A curtose depende de poucos minutos: no WDO, uma única queda de 47 bps em 1 minuto (19/11, 12:03) faz boa parte dela.
+- **Aqui:** os retornos de 1 minuto têm curtose 12 (WDO) e 20 (WIN). Movimentos extremos são muito mais comuns do que a normal prevê. A curtose depende de poucos minutos: no WDO, uma única queda de 47 bps em 1 minuto (19/11, 12:03) faz boa parte dela. Sorteando pregões no bootstrap, o intervalo de 95% vai de 8,5 a 16,0 (WDO) e de 10,2 a 25,0 (WIN) ([cap. 5](notebooks/ch05_resampling.ipynb), seção 7.4).
 
 ### Assimetria (*skewness*)
 Mede se a distribuição pende para um lado. Negativa: quedas fortes são mais comuns que altas fortes. Positiva: o contrário.
@@ -126,6 +126,10 @@ A correlação de uma série com ela mesma defasada em k períodos ("lag k"): o 
 ### Aglomeração de volatilidade (*volatility clustering*)
 Períodos agitados tendem a vir seguidos de períodos agitados, e calmos de calmos. Aparece como autocorrelação positiva de |retorno|, mesmo quando o retorno em si não tem autocorrelação.
 - **Aqui:** a autocorrelação de |ret| no lag 1 é 0,285 (WDO) e 0,326 (WIN) com todos os pregões e ~0,25 sem 26/10. A *intensidade* do movimento é previsível, mas a *direção* não.
+
+### GARCH
+Modelo de volatilidade em que a variância de cada período depende do retorno e da variância do período anterior: $\sigma_t^2 = \omega + a\,r_{t-1}^2 + b\,\sigma_{t-1}^2$ (Bollerslev, 1986). Reproduz a aglomeração de volatilidade; $a + b$ mede a persistência (perto de 1, a volatilidade demora a voltar ao normal).
+- **Aqui:** o [cap. 5](notebooks/ch05_resampling.ipynb) (seção 7.3) usa um GARCH com persistência de 0,95 para gerar séries com resposta conhecida e testar os métodos de bootstrap.
 
 ### Volatilidade realizada
 Raiz da soma dos retornos ao quadrado num período (aqui, os retornos de 1 minuto de um pregão). Mede quanto o preço oscilou de fato.
@@ -159,6 +163,7 @@ A fração da variação de Y explicada pelo modelo, de 0 a 1 quando medida nos 
 ### Erros-padrão HAC (Newey-West)
 *Heteroskedasticity and Autocorrelation Consistent.* A fórmula padrão do erro-padrão supõe erros independentes e com variância constante. Em finanças isso falha: a volatilidade muda ao longo do tempo e observações vizinhas se influenciam. O resultado é um erro-padrão pequeno demais, e coisas parecem significativas sem ser. O HAC corrige o erro-padrão para esses dois problemas. O beta não muda, só a incerteza em volta dele.
 - **Aqui:** as regressões do [notebook 00](notebooks/00_exploracao_wdo_win.ipynb) usam `cov_type="HAC"`. No teste de reversão de 1 minuto, o HAC reduz o |t| quase pela metade em relação ao erro-padrão comum.
+- **Limitação:** com poucas defasagens (aqui, 5 minutos), o HAC só captura a dependência entre observações próximas. Quando o regime dura o dia inteiro, ele também subestima a incerteza: na inclinação do cap. 3, o bootstrap por pregões dá um erro-padrão 3,1 vezes o HAC ([cap. 5](notebooks/ch05_resampling.ipynb), seção 7.2).
 
 ### Retornos sobrepostos
 Retornos de horizonte maior que o intervalo das observações compartilham minutos: o retorno de 9h00–9h05 e o de 9h01–9h06 têm 4 minutos em comum. Isso cria autocorrelação nos erros da regressão por construção, mesmo sem nenhum sinal.
@@ -403,6 +408,54 @@ O coeficiente de uma logística de y sobre logit(p) num conjunto novo. Vale 1 qu
 
 ---
 
+## Reamostragem (ISLP cap. 5)
+
+### Abordagem do conjunto de validação
+Dividir os dados em duas partes, ajustar o modelo numa e medir o erro na outra. É simples, mas a estimativa muda bastante de uma divisão para outra, e o modelo é ajustado com só parte dos dados.
+- **Aqui:** no [cap. 5](notebooks/ch05_resampling.ipynb) (seção 1), o R² de validação de um polinômio de grau 1 vai de 7,5% a 10,1% (WDO) entre 10 divisões por minuto e de 3,7% a 10,8% entre 10 divisões por pregão.
+
+### Validação cruzada k-fold
+Dividir os dados em k grupos; cada grupo é validado uma vez, com o modelo ajustado nos outros k − 1, e a estimativa do erro junta as k validações. Usa todos os dados para ajustar e para validar. O livro recomenda k = 5 ou 10: k pequeno superestima o erro (cada ajuste usa menos dados); k grande custa mais.
+- **Aqui:** com k = 2, o erro estimado da regressão linear fica 8% a 11% acima do verdadeiro; com k = 10, a menos de 3% ([cap. 5](notebooks/ch05_resampling.ipynb), seção 4).
+
+### LOOCV (*leave-one-out*) e o atalho da alavancagem
+Validação cruzada com k = n: deixa uma observação de fora por vez. Em mínimos quadrados, não é preciso reajustar n vezes: o erro de deixar a observação i de fora é o resíduo comum dividido por $1 - h_i$, em que $h_i$ é a alavancagem.
+- **Aqui:** a fórmula coincide com 300 reajustes feitos na marra; mas, numa série encadeada, deixar um minuto de fora não imita um dia novo, e o LOOCV escolheu um polinômio de grau 5 que, no teste do WDO, erra mais que prever a média (R² de −24%).
+
+### Validação cruzada para séries temporais: blocos e embargo
+Sortear observações coloca no ajuste vizinhos no tempo das observações de validação, e o modelo é premiado por "lembrar" deles (**vazamento**). As alternativas: validar **blocos** de tempo contíguos (aqui, pregões inteiros); acrescentar um **embargo**, que tira do ajuste o período logo depois do bloco validado (López de Prado, 2018); ou usar o **walk-forward**, que nunca ajusta com o futuro.
+- **Aqui:** sortear minutos estima o R² do KNN 1,8 (WDO) e 4,0 pontos (WIN) acima dos blocos de pregões, e de 2,5 a 8 pontos acima do teste; os blocos ficam a 0,7 e 2,4 pontos do teste.
+
+### Seleção dentro do fold (o jeito errado e o certo)
+Toda escolha feita olhando os dados (quais features usar, qual K, qual grau) faz parte do modelo e precisa ser refeita dentro de cada fold, só com o pedaço de ajuste. Escolher antes e validar depois faz o modelo parecer melhor do que é, mesmo sem sinal nenhum.
+- **Aqui:** com 180 colunas de ruído puro e 3 pregões, escolher as 10 mais correlacionadas com o retorno seguinte antes da validação dá R² de +2,3% e +2,6%; escolhendo dentro de cada fold, −3,8% e −2,9%.
+
+### Bootstrap
+Estimar a incerteza de uma estatística refazendo-a em muitas amostras sorteadas **com reposição** dos próprios dados, do mesmo tamanho da original; o desvio-padrão das estimativas é o erro-padrão. Não exige fórmula. Sortear observações soltas supõe que elas sejam independentes. Sortear pares (x, y) numa regressão reproduz o erro-padrão robusto à heterocedasticidade.
+- **Aqui:** na inclinação do cap. 3, o bootstrap comum dá 0,0182, igual ao HC1 (0,0183) e o dobro do clássico (0,0092) ([cap. 5](notebooks/ch05_resampling.ipynb), seção 7.2).
+
+### Bootstrap estacionário
+Variante do bootstrap por blocos em que o tamanho de cada bloco é sorteado (distribuição geométrica, com média L), o que deixa a estimativa menos sensível à escolha exata de L (Politis e Romano, 1994).
+- **Aqui:** com média de 30 minutos, dando a volta dentro do pregão; numa simulação GARCH, cobre 86% no nível de volatilidade, perto dos blocos fixos de 50 passos.
+
+### Intervalo de confiança bootstrap e cobertura
+Dois jeitos simples: **normal** (estimativa ± 1,96 × erro-padrão bootstrap) e **percentil** (do percentil 2,5% ao 97,5% das estimativas reamostradas), que não supõe simetria. A **cobertura** é a fração das vezes em que o intervalo contém o valor verdadeiro; um intervalo de 95% correto cobre ~95%.
+- **Aqui:** a curtose de 1 minuto do WIN tem intervalo percentil de 95% por pregões de 10,2 a 25,0, assimétrico em torno da estimativa de 19,8.
+
+### Out-of-bag e a fração de 63,2%
+A chance de uma observação entrar numa amostra bootstrap é $1 - (1 - 1/n)^n \to 1 - 1/e \approx 0{,}632$. Por isso, ajustar um modelo numa amostra bootstrap e medir o erro nos dados originais é otimista: 63% deles foram vistos no ajuste. Medir só nas observações que ficaram de fora (*out-of-bag*) corrige boa parte.
+- **Aqui:** com K = 1, o KNN pareceria ter R² de +46% no bootstrap ingênuo, −44,7% no out-of-bag e −81% no teste.
+
+### Simulação de Monte Carlo
+Gerar muitos conjuntos de dados artificiais de um modelo conhecido e aplicar o método a cada um. Como o valor verdadeiro é conhecido, dá para medir o viés e a cobertura do método, o que é impossível com os dados reais.
+- **Aqui:** 300 séries GARCH de 2.000 passos mostram que o bootstrap comum cobre 58% no nível de volatilidade, e os blocos de 200 passos, 89%.
+
+### Carteira de variância mínima
+Com dois ativos, a fração $\alpha = (\sigma_Y^2 - \sigma_{XY}) / (\sigma_X^2 + \sigma_Y^2 - 2\sigma_{XY})$ em X minimiza o risco $\text{Var}(\alpha X + (1-\alpha) Y)$. Com correlação negativa, a carteira tem risco bem menor que cada ativo.
+- **Aqui:** com WDO e WIN, $\alpha$ = 0,666 no treino (desvio-padrão de 1 minuto de 2,29 bps, contra 3,56 e 5,89), e 0,536 no teste.
+
+---
+
 ## Validação de modelos
 
 ### Retorno futuro (alvo) e viés de *look-ahead*
@@ -415,12 +468,12 @@ O comportamento do mercado muda ao longo do tempo (volatilidade, volume, correla
 
 ### Validação *walk-forward*
 Treinar com o passado e testar no período seguinte, avançando a janela no tempo. É a forma correta de validar em séries temporais. O k-fold aleatório mistura passado e futuro e vaza informação (cap. 5 do ISLP). Com **janela expansiva**, o treino acumula todo o passado; com **janela móvel**, só os últimos períodos.
-- **Aqui:** no [cap. 4](notebooks/ch04_classification.ipynb) (seção 13.2), janela expansiva por pregão: treina até o dia d − 1 e testa no dia d, de 03/11 a 27/11 (18 dias). A logística do WIN ganha do melhor chute de cada dia em 15 dos 18.
+- **Aqui:** no [cap. 4](notebooks/ch04_classification.ipynb) (seção 13.2), janela expansiva por pregão: treina até o dia d − 1 e testa no dia d, de 03/11 a 27/11 (18 dias). A logística do WIN ganha do melhor chute de cada dia em 15 dos 18. No [cap. 5](notebooks/ch05_resampling.ipynb) (seção 3), o walk-forward escolheu um K do KNN pior no teste que os blocos de pregões: nunca usar o futuro não garante que o período validado se pareça com o de uso.
 
 ### Comparação pareada e teste de McNemar
 Para comparar dois modelos no mesmo conjunto de teste, olha-se a diferença de erro **caso a caso**. Os casos em que os dois acertam ou os dois erram não dizem quem é melhor; só contam os casos em que um acerta e o outro erra. O **teste de McNemar** formaliza isso para observações independentes. Com modelos parecidos, o erro-padrão pareado é muito menor que o de comparar duas taxas soltas.
 - **Aqui:** na seção 13.1 do cap. 4, o erro-padrão da diferença entre logística e LDA cai de 1,03 ponto (sem parear) para 0,21 (pareado).
 
 ### Bootstrap por blocos
-O bootstrap estima a incerteza de uma estatística refazendo-a em muitas amostras sorteadas com reposição dos próprios dados (cap. 5 do ISLP). Com dados dependentes no tempo, sortear observações soltas quebra a dependência e subestima a incerteza; o bootstrap **por blocos** sorteia blocos inteiros (aqui, pregões). O número efetivo de observações independentes fica menor que o número de linhas.
-- **Aqui:** no cap. 4, o erro-padrão do ganho da logística sobre o chute constante é 2,3 (WDO) e 2,8 pontos (WIN) sorteando pregões, contra 1,0 pela fórmula que supõe minutos independentes.
+Com dados dependentes no tempo, sortear observações soltas no [bootstrap](#bootstrap) quebra a dependência e subestima a incerteza. O bootstrap **por blocos** sorteia blocos de observações consecutivas: **blocos móveis** de L períodos (Künsch, 1989) ou blocos naturais, como pregões inteiros. O bloco precisa ser longo o bastante para conter a dependência. O número efetivo de observações independentes fica menor que o número de linhas.
+- **Aqui:** no cap. 4, o erro-padrão do ganho da logística sobre o chute constante é 2,3 (WDO) e 2,8 pontos (WIN) sorteando pregões, contra 1,0 pela fórmula que supõe minutos independentes. No [cap. 5](notebooks/ch05_resampling.ipynb) (seção 7.2), em estatísticas de volatilidade o erro-padrão cresce com o bloco até o pregão inteiro: por pregões, 3,1 vezes o HAC na inclinação do cap. 3 e 9 vezes o bootstrap comum no \|retorno\| médio do WIN.

@@ -1,4 +1,4 @@
-"""Conjunto de modelagem dos capítulos 2 a 4: sem look-ahead e com divisão por data."""
+"""Conjunto de modelagem dos capítulos 2 a 5: sem look-ahead e com divisão por data."""
 
 import numpy as np
 import pandas as pd
