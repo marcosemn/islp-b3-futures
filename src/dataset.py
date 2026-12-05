@@ -1,5 +1,8 @@
-"""Conjunto de modelagem dos capítulos 2 a 5: features conhecidas no fechamento do minuto t
-e alvos do minuto t+1, com a mesma divisão treino/teste em todos os capítulos."""
+"""Conjunto de modelagem dos capítulos 2 a 6: features conhecidas no fechamento do minuto t
+e alvos do minuto t+1, com a mesma divisão treino/teste em todos os capítulos.
+
+`carregar()` dá as 9 features dos caps. 2 a 5; `carregar_ampliado()` acrescenta as dezenas de
+features candidatas do cap. 6 em diante (CANDIDATAS), nas mesmas linhas."""
 
 from __future__ import annotations
 
@@ -34,6 +37,81 @@ def montar(barras: pd.DataFrame) -> pd.DataFrame:
 def carregar(processed_dir: Path = PROCESSED_DIR) -> dict[str, pd.DataFrame]:
     """Conjunto de modelagem de cada ativo, a partir das barras de 1 minuto do pipeline."""
     return {r: montar(g.drop(columns="root")) for r, g in load("bars_1min", processed_dir).groupby("root")}
+
+
+# Faixas de horário (horas): a 1ª, de 09:00 a 09:30, é a referência das dummies faixa_1 a faixa_6
+FAIXAS = [9, 9.5, 10, 12, 14, 16, 17.5, 18 + 35 / 60]
+NOMES_FAIXAS = ["09:00-09:30", "09:30-10:00", "10:00-12:00", "12:00-14:00", "14:00-16:00", "16:00-17:30", "17:30-fim"]
+
+# Features candidatas do cap. 6 em diante, por grupo. Todas são conhecidas no fechamento do minuto t;
+# as médias e somas móveis e as medidas "do dia" só usam o próprio pregão.
+GRUPOS = {
+    "retorno com sinal": ["ret", "ret_l1", "ret_l2", "soma_ret_5", "soma_ret_15", "soma_ret_30", "ret_dia", "dist_vwap"],
+    "fluxo": ["imbalance", "imbalance_l1", "imbalance_l2", "imbalance_5", "imbalance_sem_diretos", "frac_direto"],
+    "intensidade": ["abs_ret", "abs_ret_l1", "abs_ret_l2", "media_5", "media_15", "media_30", "media_60", "media_dia",
+                    "amplitude", "amplitude_l1", "amplitude_l2", "abs_imbalance"],
+    "atividade": ["log_vol", "log_vol_l1", "log_vol_l2", "log_negocios"],
+    "outro ativo": ["ret_outro", "ret_outro_l1", "ret_outro_l2", "imbalance_outro", "abs_ret_outro", "abs_ret_outro_l1",
+                    "media_5_outro", "media_30_outro"],
+    "horário": ["minuto"] + [f"faixa_{f}" for f in range(1, len(NOMES_FAIXAS))],
+}
+CANDIDATAS = [c for cols in GRUPOS.values() for c in cols]
+
+
+def _movel(s: pd.Series, k: int, func: str = "mean") -> pd.Series:
+    # média (ou soma) dos últimos k valores do mesmo pregão, incluindo o atual (no início do dia, dos que houver)
+    return s.groupby(s.index.normalize()).transform(lambda x: getattr(x.rolling(k, min_periods=1), func)())
+
+
+def montar_ampliado(barras: pd.DataFrame, barras_outro: pd.DataFrame) -> pd.DataFrame:
+    """As linhas e colunas de montar(barras), mais as features de CANDIDATAS.
+    `barras_outro` são as barras de 1 minuto do outro ativo (WIN para o WDO e vice-versa)."""
+    d = montar(barras)
+    b = barras.copy()
+    dia_b = b.index.normalize()
+    b["amplitude"] = (b["high"] - b["low"]) / b["close"] * 1e4            # máxima − mínima do minuto, em bps
+    b["log_vol"] = np.log(b["volume"])
+    b = add_lags(add_lags(add_lags(b, "amplitude", 2), "log_vol", 2), "imbalance", 2)
+    for c in ["amplitude", "amplitude_l1", "amplitude_l2", "log_vol_l1", "log_vol_l2", "imbalance_l1", "imbalance_l2"]:
+        d[c] = b[c].reindex(d.index)
+    # retorno desde a abertura do pregão e distância ao VWAP acumulado do dia, em bps
+    abertura = b["open"].groupby(dia_b).transform("first")
+    vwap_dia = (b["vwap"] * b["volume"]).groupby(dia_b).cumsum() / b["volume"].groupby(dia_b).cumsum()
+    d["ret_dia"] = np.log(d["close"] / abertura.reindex(d.index)) * 1e4
+    d["dist_vwap"] = (d["close"] / vwap_dia.reindex(d.index) - 1) * 1e4
+    # médias e somas móveis nas linhas do conjunto de modelagem, dentro do pregão (como o HAR do cap. 4)
+    for k in [5, 15, 30, 60]:
+        d[f"media_{k}"] = _movel(d["abs_ret"], k)
+    for k in [5, 15, 30]:
+        d[f"soma_ret_{k}"] = _movel(d["ret"], k, "sum")
+    d["media_dia"] = d["abs_ret"].groupby(d.index.normalize()).transform(lambda x: x.expanding().mean())
+    d["imbalance_5"] = _movel(d["imbalance"], 5)
+    d["abs_imbalance"] = d["imbalance"].abs()
+    d["frac_direto"] = d["volume_direto"] / d["volume"]
+    d["log_negocios"] = np.log(d["n_trades"])
+    faixa = pd.cut(d.index.hour + d.index.minute / 60, FAIXAS, right=False, labels=False)
+    for f in range(1, len(NOMES_FAIXAS)):
+        d[f"faixa_{f}"] = (faixa == f).astype(float)
+    # outro ativo no mesmo minuto t (o fechamento dos dois é simultâneo)
+    o = barras_outro.copy()
+    o["ret"] = o["ret"] * 1e4
+    o["abs_ret"] = o["ret"].abs()
+    o = add_lags(add_lags(o, "ret", 2), "abs_ret", 1)
+    o["media_5"], o["media_30"] = _movel(o["abs_ret"], 5), _movel(o["abs_ret"], 30)
+    mapa = {"ret": "ret_outro", "ret_l1": "ret_outro_l1", "ret_l2": "ret_outro_l2", "imbalance": "imbalance_outro",
+            "abs_ret": "abs_ret_outro", "abs_ret_l1": "abs_ret_outro_l1", "media_5": "media_5_outro", "media_30": "media_30_outro"}
+    o = o[list(mapa)].rename(columns=mapa).reindex(d.index)
+    # minuto sem negócio no outro ativo (ou começo de trecho): sem movimento nem fluxo; médias seguem a última do dia
+    medias = ["media_5_outro", "media_30_outro"]
+    o[medias] = o[medias].groupby(o.index.normalize()).ffill()
+    d[list(mapa.values())] = o.fillna(0.0)
+    return d
+
+
+def carregar_ampliado(processed_dir: Path = PROCESSED_DIR) -> dict[str, pd.DataFrame]:
+    """Conjunto de modelagem com as features de CANDIDATAS, nas mesmas linhas de carregar()."""
+    barras = {r: g.drop(columns="root") for r, g in load("bars_1min", processed_dir).groupby("root")}
+    return {r: montar_ampliado(barras[r], barras["WIN" if r == "WDO" else "WDO"]) for r in barras}
 
 
 def dividir(dados: dict[str, pd.DataFrame], frac_treino: float = 0.7):

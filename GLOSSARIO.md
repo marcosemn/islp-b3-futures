@@ -2,7 +2,7 @@
 
 Conceitos de mercado, microestrutura e estatística que aparecem neste estudo. Cada um tem o que é, por que importa aqui e onde aparece no repositório. A lista cresce conforme novos conceitos entram no código.
 
-**Sumário:** [Mercado e contratos](#mercado-e-contratos) · [Microestrutura](#microestrutura) · [Retornos e estatística descritiva](#retornos-e-estatística-descritiva) · [Regressão e inferência](#regressão-e-inferência) · [Aprendizado estatístico (ISLP cap. 2)](#aprendizado-estatístico-islp-cap-2) · [Regressão linear (ISLP cap. 3)](#regressão-linear-islp-cap-3) · [Classificação (ISLP cap. 4)](#classificação-islp-cap-4) · [Reamostragem (ISLP cap. 5)](#reamostragem-islp-cap-5) · [Validação de modelos](#validação-de-modelos)
+**Sumário:** [Mercado e contratos](#mercado-e-contratos) · [Microestrutura](#microestrutura) · [Retornos e estatística descritiva](#retornos-e-estatística-descritiva) · [Regressão e inferência](#regressão-e-inferência) · [Aprendizado estatístico (ISLP cap. 2)](#aprendizado-estatístico-islp-cap-2) · [Regressão linear (ISLP cap. 3)](#regressão-linear-islp-cap-3) · [Classificação (ISLP cap. 4)](#classificação-islp-cap-4) · [Reamostragem (ISLP cap. 5)](#reamostragem-islp-cap-5) · [Seleção e regularização (ISLP cap. 6)](#seleção-e-regularização-islp-cap-6) · [Validação de modelos](#validação-de-modelos)
 
 ---
 
@@ -130,6 +130,10 @@ Períodos agitados tendem a vir seguidos de períodos agitados, e calmos de calm
 ### GARCH
 Modelo de volatilidade em que a variância de cada período depende do retorno e da variância do período anterior: $\sigma_t^2 = \omega + a\,r_{t-1}^2 + b\,\sigma_{t-1}^2$ (Bollerslev, 1986). Reproduz a aglomeração de volatilidade; $a + b$ mede a persistência (perto de 1, a volatilidade demora a voltar ao normal).
 - **Aqui:** o [cap. 5](notebooks/ch05_resampling.ipynb) (seção 7.3) usa um GARCH com persistência de 0,95 para gerar séries com resposta conhecida e testar os métodos de bootstrap.
+
+### Amplitude do minuto
+A diferença entre a máxima e a mínima do minuto, em bps do fechamento. O \|retorno\| de fechamento a fechamento ignora o que aconteceu dentro do minuto (o preço pode subir e voltar); a amplitude registra essa oscilação e é uma medida de volatilidade mais completa (Parkinson, 1980).
+- **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb), é a feature de maior peso no lasso de intensidade nos dois ativos, à frente do \|retorno\| atual, que fica de fora.
 
 ### Volatilidade realizada
 Raiz da soma dos retornos ao quadrado num período (aqui, os retornos de 1 minuto de um pregão). Mede quanto o preço oscilou de fato.
@@ -453,6 +457,53 @@ Gerar muitos conjuntos de dados artificiais de um modelo conhecido e aplicar o m
 ### Carteira de variância mínima
 Com dois ativos, a fração $\alpha = (\sigma_Y^2 - \sigma_{XY}) / (\sigma_X^2 + \sigma_Y^2 - 2\sigma_{XY})$ em X minimiza o risco $\text{Var}(\alpha X + (1-\alpha) Y)$. Com correlação negativa, a carteira tem risco bem menor que cada ativo.
 - **Aqui:** com WDO e WIN, $\alpha$ = 0,644 no treino (desvio-padrão de 1 minuto de 2,33 bps, contra 3,71 e 5,72), e 0,570 no teste.
+
+---
+
+## Seleção e regularização (ISLP cap. 6)
+
+### Seleção do melhor subconjunto
+Para cada tamanho k, ajusta todos os modelos de mínimos quadrados com k das p features e fica com o de menor RSS; depois, escolhe o tamanho por um critério que estime o erro de teste. Com p features, são $2^p$ modelos: viável com 12 (4.096), impossível com 45 (~35 trilhões). Os melhores modelos de tamanhos vizinhos não precisam ter as mesmas features.
+- **Aqui:** com 12 candidatas e o alvo de intensidade, o melhor modelo de 1 feature usa `media_30`, e o de 2, `media_30` e `amplitude`, nos dois ativos ([cap. 6](notebooks/ch06_model_selection.ipynb), seção 1).
+
+### Seleção passo a passo (*stepwise*): para a frente e para trás
+**Para a frente:** começa sem features e acrescenta, a cada passo, a que mais reduz o RSS. **Para trás:** começa com todas e tira, a cada passo, a que menos aumenta o RSS (exige mais observações que features). Avaliam cerca de $p^2/2$ modelos em vez de $2^p$, mas não garantem o melhor subconjunto: uma feature que entrou cedo nunca sai.
+- **Aqui:** com 45 candidatas, as duas chegam quase aos mesmos modelos; quando os conjuntos diferem, o RSS fica a menos de 0,6% um do outro.
+
+### Cp, AIC, BIC e R² ajustado
+Ajustam o erro de treino pelo tamanho do modelo, para comparar modelos com números diferentes de features sem um conjunto de validação. Com d features e $\hat\sigma^2$ estimado no modelo completo: $C_p = (RSS + 2d\hat\sigma^2)/n$; o AIC é proporcional ao Cp na regressão linear; $BIC = (RSS + \log(n)\, d\,\hat\sigma^2)/n$, que penaliza mais quando n > 7; R² ajustado $= 1 - \frac{RSS/(n-d-1)}{TSS/(n-1)}$. Supõem erros independentes e de variância constante.
+- **Limitação:** a penalidade vale para um modelo escolhido de antemão. Quando o modelo é o melhor de uma busca (como na seleção passo a passo), a feature que entra é a melhor entre muitas inúteis, e o ganho dela por acaso é maior do que o critério cobra.
+- **Aqui:** na direção do próximo minuto, sem sinal, Cp e R² ajustado escolhem de 18 a 27 features, com R² no teste de −0,68% a −2,64%; o BIC escolhe 2 e 6 ([cap. 6](notebooks/ch06_model_selection.ipynb), seção 2).
+
+### Regra de um erro-padrão
+Entre os modelos cujo erro de validação cruzada fica a até um erro-padrão do melhor, escolher o mais simples. O erro-padrão é o desvio-padrão do erro entre os folds dividido por √k.
+- **Aqui:** com blocos de pregões, o erro-padrão entre folds é grande, e a regra escolhe modelos de 1 a 6 features, que perdem até 2,6 pontos de R² no teste do WDO.
+
+### Ridge
+Mínimos quadrados com uma penalidade na soma dos coeficientes ao quadrado (norma ℓ2): minimiza $RSS + \lambda \sum_j \beta_j^2$. Encolhe todos os coeficientes em direção a zero, sem zerar nenhum; quanto maior o λ, menos variância e mais viés. Com features correlacionadas, divide o efeito entre elas. Exige features padronizadas, porque a penalidade soma coeficientes de unidades diferentes.
+- **Aqui:** com 12 mil minutos e 45 features, o ridge ganha pouco de mínimos quadrados na intensidade (19,3% contra 19,1% de R² no teste no WDO); na direção, praticamente zera os coeficientes.
+
+### Lasso
+Mínimos quadrados com uma penalidade na soma dos valores absolutos dos coeficientes (norma ℓ1): minimiza $RSS + \lambda \sum_j |\beta_j|$. A penalidade ℓ1 zera coeficientes, então o lasso também seleciona features e dá um modelo **esparso**. Com features muito correlacionadas, tende a ficar com uma e zerar as outras, e qual fica pode mudar com a amostra.
+- **Aqui:** na intensidade, com λ escolhido por blocos de pregões, fica com 18 features (WDO) e 12 (WIN), lideradas por `amplitude` e `media_30`; só as de maior peso entram em todos os folds. Na direção, fica sem features.
+
+### Parâmetro de ajuste (λ)
+O número que controla o tamanho da penalidade no ridge e no lasso: λ = 0 é mínimos quadrados; λ grande leva todos os coeficientes a zero (prever a média). É escolhido por validação cruzada.
+
+### Interpretação bayesiana do ridge e do lasso
+O ridge é a estimativa mais provável dos coeficientes quando, antes de ver os dados, cada um tem distribuição normal em torno de zero; o lasso, quando tem distribuição de Laplace, com pico em zero, o que explica por que ele zera coeficientes.
+
+### Regressão em componentes principais (PCR)
+Resume as p features padronizadas em M combinações lineares, as **componentes principais** (as direções em que X mais varia), e faz mínimos quadrados de y nelas. As componentes são escolhidas sem olhar para y; com M = p, é a regressão linear comum.
+- **Aqui:** a 1ª componente das 45 candidatas é o nível de agitação, e a 2ª, o movimento com sinal. Só com a 1ª, a PCR já tem R² no teste de 19,2% (WDO) e 14,0% (WIN) na intensidade.
+
+### Mínimos quadrados parciais (PLS)
+Como o PCR, regressa y em M combinações das features, mas escolhe cada direção pela relação com o que sobra de y, e não só pela variância de X: é a versão supervisionada.
+- **Aqui:** chega ao mesmo R² no teste que a PCR com 2 a 6 componentes.
+
+### Alta dimensão (p ≥ n)
+Quando o número de features chega perto do número de observações, mínimos quadrados ajusta o treino perfeitamente e prevê mal; com p > n, nem tem solução única. Cp, AIC, BIC e R² ajustado deixam de funcionar, porque $\hat\sigma^2$ vai a zero. Ridge e lasso continuam funcionando, mas cada feature inútil a mais piora um pouco a previsão.
+- **Aqui:** com 3 pregões (~1.700 minutos) e colunas de ruído, mínimos quadrados chega a 99,95% de R² no treino e −3.478% no teste (WDO); o lasso, com 4.045 features, deixa entrar no máximo 5 colunas de ruído ([cap. 6](notebooks/ch06_model_selection.ipynb), seção 7).
 
 ---
 

@@ -18,6 +18,8 @@ Amostra de 32 pregões, de 20/10 a 04/12/2026. Premissas, limitações e número
 - **A direção do próximo minuto não é previsível com estes dados.** Nem o fluxo de agressão, nem os retornos passados, nem o outro ativo: nenhum dos 18 testes de antecipação passa nem de \|t\| > 1,96, e os modelos dos capítulos 2 e 3 ficam com R² fora da amostra entre −0,42% e +0,14%, praticamente o de prever a média. Nos classificadores do cap. 4, o sinal do movimento mostra reversões significativas no treino, do retorno no WDO (compatível com o *bid-ask bounce*) e do fluxo no WIN, que não melhoram a classificação no teste de forma clara ([exploração](relatorios/00_exploracao_wdo_win.md), [cap. 2](relatorios/ch02_statistical_learning.md), [cap. 3](relatorios/ch03_linear_regression.md), [cap. 4](relatorios/ch04_classification.md)).
 - **A intensidade do próximo minuto é previsível, e o efeito é medido com precisão.** Cada bp de \|retorno\| num minuto acrescenta cerca de 0,3 bp ao seguinte, com estatística t de 15 a 16 com erros-padrão HAC; sorteando pregões inteiros no bootstrap, o erro-padrão fica 2,6 vezes maior e t cai para 5,9, ainda significativo. Com horário e defasagens, a regressão linear tem R² fora da amostra de ~14% no WDO e entre 10% e 13% no WIN ([cap. 3](relatorios/ch03_linear_regression.md), [cap. 2](relatorios/ch02_statistical_learning.md)).
 - **O que melhora a previsão é a memória, não o método.** Uma média do \|retorno\| dos últimos 30 minutos (o modelo HAR, referência de mercado para volatilidade) prevê a intensidade melhor que as 9 features dos capítulos 2 a 4: R² fora da amostra de 18% contra 14% no WDO e de 13% contra 10% no WIN ([cap. 4](relatorios/ch04_classification.md)).
+- **Com dezenas de features, a intensidade melhora; a direção, não.** Com 45 features candidatas, mínimos quadrados, seleção passo a passo, ridge, lasso, PCR e PLS chegam a R² fora da amostra de 19,0% a 19,3% no WDO e de 15,3% a 16,2% no WIN, acima do HAR, de 2,4 a 7,1 erros-padrão por bootstrap de pregões. O ganho vem das features novas, principalmente da amplitude do minuto (máxima − mínima) e da agitação recente do outro ativo, e não do método. Na direção, lasso e ridge escolhidos por validação cruzada ficam sem features, enquanto Cp e R² ajustado escolhem de 18 a 27 features que pioram o teste ([cap. 6](relatorios/ch06_model_selection.md)).
+- **A regularização vale com poucos dados.** Treinando com só 2 pregões, mínimos quadrados com as 45 features tem R² no teste de −4,2% (WDO); o ridge, 10,1%; o lasso, 13,6%; o HAR, com 3 features escolhidas pelo conhecimento do problema, 15,5% ([cap. 6](relatorios/ch06_model_selection.md)).
 - **Uma regressão linear bem especificada compete com o KNN.** Ela vence nos dois ativos (no WIN, por pouco: 12,9% contra 12,3%), contra um KNN com o K escolhido olhando o teste ([cap. 3](relatorios/ch03_linear_regression.md)).
 - **Classificar minutos agitados funciona, mas parte do ganho é saber o nível do dia.** Sem nada escolhido olhando o teste, a logística erra 10 a 11 pontos a menos que o melhor chute constante, 3,4 e 4,0 erros-padrão com bootstrap por pregão. Num teste por dia (*walk-forward*), o WIN ganha do melhor chute de cada dia em 20 de 23 dias; o WDO ganha por pouco (11 de 23) e, com o intercepto corrigido pela frequência do pregão anterior, em 16 de 23. Logística, LDA e KNN ficam a décimos de ponto um do outro; QDA e naive Bayes ficam atrás com muitos dados, e o naive Bayes ganha com poucos ([cap. 4](relatorios/ch04_classification.md)).
 - **Em eventos raros, o limiar e a calibração pesam mais que o método.** Com o limiar padrão de 0,5, o modelo identifica 3% dos minutos extremos do WDO; com 0,10, 43%. A AUC de 0,74 a 0,76 se mantém no teste, mas o nível das probabilidades segue o regime do treino: no WDO, o teste teve 9,4% de minutos extremos, e o modelo previu 6,5% ([cap. 4](relatorios/ch04_classification.md)).
@@ -36,7 +38,7 @@ Amostra de 32 pregões, de 20/10 a 04/12/2026. Premissas, limitações e número
 | 3 | Regressão linear | Intensidade e direção do próximo minuto: testes t e F, intervalos, dummies de horário, interações, diagnósticos e erros robustos | ✅ aulas (22/11/2026); inferência e diagnósticos no [notebook do cap. 3](notebooks/ch03_linear_regression.ipynb) |
 | 4 | Classificação | Agitação, eventos extremos e direção do próximo minuto; número de negócios: logística (simples, múltipla, multinomial), caso-controle, LDA/QDA, naive Bayes, KNN, limiar e ROC, Poisson; referência EWMA/HAR, recalibração, comparação pareada, bootstrap por pregão e walk-forward | ✅ aulas (28/11/2026); todos os métodos do capítulo no [notebook do cap. 4](notebooks/ch04_classification.ipynb) |
 | 5 | Reamostragem | Conjunto de validação, LOOCV, k-fold com minutos sorteados × blocos de pregões × embargo × *walk-forward*; seleção dentro do fold; bootstrap comum, por blocos, estacionário e por pregões; simulação GARCH; carteira de variância mínima WDO/WIN | ✅ aulas (29/11/2026); todos os temas do capítulo no [notebook do cap. 5](notebooks/ch05_resampling.ipynb) |
-| 6 | Regularização | Ridge/Lasso com dezenas de features (lags, fluxo, horário, WIN→WDO) | ⬜ |
+| 6 | Seleção e regularização | Melhor subconjunto, seleção passo a passo, Cp/AIC/BIC, ridge, lasso, PCR e PLS com 45 features candidatas (defasagens, médias móveis, amplitude, fluxo, horário, outro ativo); poucos dados e alta dimensão | ✅ aulas (05/12/2026); todos os temas do capítulo no [notebook do cap. 6](notebooks/ch06_model_selection.ipynb) |
 | 7 | Não linearidade | Splines/GAM: efeito do horário do dia e efeito não linear do fluxo | ⬜ |
 | 8 | Árvores | Random Forest e Boosting; importância de variáveis | ⬜ |
 | 9 | SVM | Classificação de direção com kernels | ⬜ |
@@ -64,6 +66,7 @@ Cada estudo tem uma nota com as perguntas respondidas, as premissas, os achados 
 | Cap. 3: Regressão linear | [relatorios/ch03_linear_regression.md](relatorios/ch03_linear_regression.md) | [notebook do cap. 3](notebooks/ch03_linear_regression.ipynb) |
 | Cap. 4: Classificação | [relatorios/ch04_classification.md](relatorios/ch04_classification.md) | [notebook do cap. 4](notebooks/ch04_classification.ipynb) |
 | Cap. 5: Reamostragem | [relatorios/ch05_resampling.md](relatorios/ch05_resampling.md) | [notebook do cap. 5](notebooks/ch05_resampling.ipynb) |
+| Cap. 6: Seleção e regularização | [relatorios/ch06_model_selection.md](relatorios/ch06_model_selection.md) | [notebook do cap. 6](notebooks/ch06_model_selection.ipynb) |
 
 ## Dados
 
@@ -106,7 +109,9 @@ src/
   b3_loader.py   # lê um .zip, filtra WDO/WIN, remove cancelados, monta timestamps
   features.py    # vencimento principal, tick rule, leilões, proxy de negócios diretos, barras, defasagens, retornos futuros
   corretoras.py  # código da corretora -> nome curto (lista oficial de participantes da B3)
-  dataset.py     # features, alvos e divisão treino/teste dos capítulos 2 a 5
+  dataset.py     # features, alvos e divisão treino/teste dos capítulos 2 a 6 (e as 45 candidatas do cap. 6)
+  validacao.py   # validação cruzada: minutos sorteados, blocos de pregões, walk-forward, regra de 1 erro-padrão
+  selecao.py     # melhor subconjunto, seleção passo a passo, Cp/AIC/BIC, ridge, PCR e PLS (cap. 6)
   pipeline.py    # processa um pregão por vez: data/raw/*.zip -> data/processed/*.parquet
   manifesto.py   # lista dos pregões usados, com o SHA-256 de cada arquivo da B3
   executar.py    # refaz tudo: testes, pipeline, comparação com o manifesto e notebooks
@@ -119,6 +124,7 @@ notebooks/
   ch03_linear_regression.ipynb
   ch04_classification.ipynb
   ch05_resampling.ipynb
+  ch06_model_selection.ipynb
   chXX_*.ipynb   # um por capítulo do curso
 data/            # (não versionado) raw/ = .zip da B3, processed/ = parquet
 ```
@@ -146,7 +152,7 @@ e abra `notebooks/00_exploracao_wdo_win.ipynb`. Os notebooks leem os Parquet de 
 
 ```bash
 python -m pytest                              # testes de src/ (~2 s; não precisam dos dados da B3)
-python -m src.executar                        # testes + pipeline + comparação com o manifesto + os 5 notebooks (~55 min)
+python -m src.executar                        # testes + pipeline + comparação com o manifesto + os 6 notebooks (~65 min)
 python -m src.executar --atualizar-manifesto  # depois de revisar os textos, registra a amostra nova
 ```
 

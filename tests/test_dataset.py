@@ -74,3 +74,54 @@ def test_alvo_de_contagem_e_o_numero_de_negocios_do_minuto_seguinte():
     for t, linha in d.iterrows():
         seguinte = barras.index[barras.index.get_loc(t) + 1]
         assert linha["negocios_fwd"] == barras.loc[seguinte, "n_trades"] == barras.loc[t, "n_trades"] + 1
+
+
+def _negocios(dias, semente, n_por_minuto=3):
+    """Negócios sintéticos de vários pregões (09:00 a 09:39), com preço, quantidade e corretoras."""
+    rng = np.random.default_rng(semente)
+    linhas = []
+    for dia in dias:
+        for m in pd.date_range(f"{dia} 09:00", periods=40, freq="1min"):
+            for s in range(n_por_minuto):
+                linhas.append({"ts": m + pd.Timedelta(seconds=10 * s), "qty": int(rng.integers(1, 600)),
+                               "buyer": str(rng.integers(1, 3)), "seller": str(rng.integers(1, 3))})
+    neg = pd.DataFrame(linhas)
+    neg["price"] = 100 + np.cumsum(rng.choice([-0.5, 0.0, 0.5], len(neg)))
+    return neg
+
+
+def test_ampliado_tem_as_linhas_de_montar_e_nenhuma_feature_usa_o_futuro():
+    from src.dataset import CANDIDATAS, montar_ampliado
+    dias = ["2026-11-17", "2026-11-18"]
+    neg_a, neg_b = _negocios(dias, 1), _negocios(dias, 2)
+    d = montar_ampliado(time_bars(neg_a), time_bars(neg_b))
+    assert d.index.equals(montar(time_bars(neg_a)).index)
+    assert not d[CANDIDATAS].isna().any().any()
+    # muda tudo o que acontece depois do minuto do corte, nos dois ativos: as features até ele não podem mudar
+    corte = pd.Timestamp("2026-11-18 09:20")
+    depois_a = neg_a["ts"] >= corte + pd.Timedelta("1min")
+    depois_b = neg_b["ts"] >= corte + pd.Timedelta("1min")
+    rng = np.random.default_rng(9)
+    neg_a2, neg_b2 = neg_a.copy(), neg_b.copy()
+    neg_a2.loc[depois_a, "price"] += rng.choice([-2.0, 3.0], depois_a.sum())
+    neg_a2.loc[depois_a, "qty"] *= 7
+    neg_b2.loc[depois_b, "price"] -= rng.choice([1.5, 4.0], depois_b.sum())
+    d2 = montar_ampliado(time_bars(neg_a2), time_bars(neg_b2))
+    ate = d.index <= corte
+    pd.testing.assert_frame_equal(d.loc[ate, CANDIDATAS], d2.loc[ate, CANDIDATAS])
+    assert not d.loc[~ate, "ret"].equals(d2.loc[~ate, "ret"])       # o teste de fato mudou o futuro
+
+
+def test_ampliado_outro_ativo_e_faixas():
+    from src.dataset import GRUPOS, montar_ampliado
+    dias = ["2026-11-17"]
+    ba, bb = time_bars(_negocios(dias, 3)), time_bars(_negocios(dias, 4))
+    d = montar_ampliado(ba, bb)
+    t = d.index[5]
+    assert d.loc[t, "ret_outro"] == pytest.approx(bb.loc[t, "ret"] * 1e4)
+    assert d.loc[t, "imbalance_outro"] == pytest.approx(bb.loc[t, "imbalance"])
+    assert d.loc[t, "abs_ret_outro_l1"] == pytest.approx(abs(bb["ret"].iloc[bb.index.get_loc(t) - 1]) * 1e4)
+    faixas = d[GRUPOS["horário"][1:]]
+    assert faixas.sum(axis=1).le(1).all()
+    assert faixas.loc[d.index < pd.Timestamp("2026-11-17 09:30")].eq(0).all().all()   # referência: 09:00-09:30
+    assert faixas.loc[d.index >= pd.Timestamp("2026-11-17 09:30"), "faixa_1"].eq(1).all()
