@@ -7,20 +7,20 @@
 ## Perguntas respondidas
 
 **1. Com dezenas de features candidatas, dá para prever a intensidade do próximo minuto melhor que o HAR do cap. 4?**
-Sim. Com 45 candidatas, todos os métodos do capítulo, de mínimos quadrados ao lasso, têm R² no teste de 19,0% a 19,3% (WDO) e de 15,3% a 16,2% (WIN), contra 17,8% e 12,9% do HAR. Sorteando pregões do teste, as diferenças ficam de 2,4 a 7,1 erros-padrão. O ganho vem das features novas, e não do método. Um modelo com só 3 features, o **HAR da amplitude** (a amplitude do minuto e as médias dela de 5 e 30 minutos), chega ao mesmo resultado (19,4% e 16,4%) e ganha do HAR em 22 dos 23 pregões de um teste dia a dia, nos dois ativos. Para a volatilidade dos próximos 5 a 30 minutos, a previsão fica bem melhor (R² de até 62%), e a vantagem do HAR da amplitude se mantém também pela QLIKE, a medida de erro da área ([A1](#a1-as-candidatas-e-as-referências), [A8](#a8-comparação-final), [A9](#a9-a-amplitude-um-modelo-enxuto-e-o-teste-do-tick), [A10](#a10-o-ganho-dia-a-dia) e [A11](#a11-horizontes-mais-longos-e-a-qlike)).
+Sim. Com 45 candidatas, todos os métodos do capítulo, de mínimos quadrados ao lasso ([A3](#a3-seleção-passo-a-passo-notebook-seção-2) a [A6](#a6-pcr-e-pls-notebook-seção-5)), têm R² no teste de 19,0% a 19,3% (WDO) e de 15,3% a 16,2% (WIN), contra 17,8% e 12,9% do HAR. Sorteando pregões do teste, as diferenças ficam de 2,4 a 7,1 erros-padrão. O ganho vem das features novas, e não do método; a regularização só faz diferença quando há poucos pregões de treino ([A7](#a7-poucos-dados-e-alta-dimensão-notebook-seções-6-e-7)). Um modelo com só 3 features, o **HAR da amplitude** (a amplitude do minuto e as médias dela de 5 e 30 minutos), chega ao mesmo resultado (19,4% e 16,4%) e ganha do HAR em 22 dos 23 pregões de um teste dia a dia, nos dois ativos. Para a volatilidade dos próximos 5 a 30 minutos, a previsão fica bem melhor (R² de até 62%), e a vantagem do HAR da amplitude se mantém também pela QLIKE, a medida de erro da área ([A1](#a1-as-candidatas-e-as-referências-notebook-seção-0), [A8](#a8-comparação-final-notebook-seção-8), [A9](#a9-a-amplitude-um-modelo-enxuto-e-o-teste-do-tick-notebook-seção-9), [A10](#a10-o-ganho-dia-a-dia-notebook-seção-10) e [A11](#a11-horizontes-mais-longos-e-a-qlike-notebook-seção-11)).
 
 **2. Seleção e regularização acham sinal na direção do próximo minuto?**
-Não. Mínimos quadrados com as 45 candidatas tem R² no teste de −0,86% (WDO) e −2,60% (WIN). Escolhidos por validação cruzada, o lasso, o ridge e a seleção passo a passo ficam sem features, ou com pesos desprezíveis, e o R² fica perto de zero ([A3](#a3-seleção-passo-a-passo), [A5](#a5-lasso) e [A8](#a8-comparação-final)).
+Não. Mínimos quadrados com as 45 candidatas tem R² no teste de −0,86% (WDO) e −2,60% (WIN). Escolhidos por validação cruzada, a seleção passo a passo e o lasso ficam com nenhuma feature ou com poucas, e o ridge deixa todos os pesos perto de zero; o R² no teste fica perto de zero ([A3](#a3-seleção-passo-a-passo-notebook-seção-2), [A4](#a4-ridge-notebook-seção-3), [A5](#a5-lasso-notebook-seção-4) e [A8](#a8-comparação-final-notebook-seção-8)).
 
 **3. Os critérios de escolha do livro funcionam nestes dados?**
-Em parte. Na intensidade, Cp, AIC, BIC, R² ajustado e validação cruzada escolhem tamanhos diferentes com resultados quase iguais no teste. Na direção, Cp e R² ajustado escolhem de 18 a 27 features que pioram o teste: a penalidade deles vale para um modelo escolhido de antemão, não para o melhor de dezenas de tentativas. A validação cruzada por blocos de pregões, que refaz a seleção em cada fold, é a recomendada ([A2](#a2-melhor-subconjunto-e-critérios) e [A3](#a3-seleção-passo-a-passo)).
+Em parte. Na intensidade, Cp, AIC, BIC, R² ajustado e validação cruzada escolhem tamanhos diferentes com resultados quase iguais no teste. Na direção, Cp e R² ajustado escolhem de 18 a 27 features que pioram o teste: a penalidade deles vale para um modelo escolhido de antemão, não para o melhor de dezenas de tentativas. A validação cruzada por blocos de pregões, que refaz a seleção em cada fold, é a recomendada ([A2](#a2-melhor-subconjunto-e-critérios-notebook-seção-1) e [A3](#a3-seleção-passo-a-passo-notebook-seção-2)).
 
 ---
 
 ## Premissas
 
 1. **Os mesmos dados dos capítulos 2 a 5.** As linhas e a divisão por data são as mesmas; `carregar_ampliado()` (em `src/dataset.py`) acrescenta 36 features às 9 de sempre. Todas são conhecidas no fechamento do minuto t, e as médias e somas móveis só usam o próprio pregão. *Verificado:* um teste automático muda todos os negócios depois de um minuto e confere que nenhuma feature até esse minuto muda; uma versão com média móvel centrada, que olha o futuro, é pega pelo teste.
-2. **Dois alvos do minuto seguinte:** a intensidade (`abs_fwd`, \|retorno\| em bps), em que os capítulos anteriores acharam sinal, e a direção (`fwd`), em que não acharam.
+2. **Dois alvos do minuto seguinte:** a intensidade (`abs_fwd`, \|retorno\| em bps), em que os capítulos anteriores acharam sinal, e a direção (`fwd`), em que não acharam sinal utilizável.
 3. **Toda escolha (tamanho, λ, número de componentes) usa só o treino**, com três esquemas de validação cruzada: 10-fold com minutos sorteados (o do livro), 5-fold com blocos de pregões (o recomendado) e walk-forward a partir do 11º pregão. A seleção é refeita dentro de cada fold.
 4. **O R² de validação é a média do R² de cada fold**, com o chute de cada fold sendo a média do seu pedaço de ajuste, para que um pregão mais agitado não pese mais. O erro-padrão da regra de um erro-padrão é o desvio-padrão entre folds dividido por √k.
 5. **Regularização com features padronizadas** no pedaço de ajuste e intercepto sem penalidade. O λ do ridge é por observação; o do lasso segue a grade do glmnet (60 valores, do λ que zera tudo até 1/10.000 dele).
@@ -34,32 +34,32 @@ Em parte. Na intensidade, Cp, AIC, BIC, R² ajustado e validação cruzada escol
 
 ## Achados
 
-### A1. As candidatas e as referências
+### A1. As candidatas e as referências (notebook, seção 0)
 - **As 45 candidatas se repetem muito:** 4 pares com correlação acima de 0,9 em cada ativo (`imbalance` × `imbalance_sem_diretos`, `log_vol` × `log_negocios`, `media_30` × `media_60`, `media_15` × `media_30`) e 12 (WDO) e 13 (WIN) features com VIF acima de 10.
 - **Na intensidade, mínimos quadrados com as 45 já passa o HAR:** 19,1% (WDO) e 15,3% (WIN) de R² no teste, contra 17,8% e 12,9%. O HAR e as 9 features reproduzem os números dos caps. 2 e 4.
 - **Na direção, as 45 pioram:** o R² no treino sobe para 0,99% e 1,54%, e o do teste cai para −0,86% e −2,60%.
 
-### A2. Melhor subconjunto e critérios
+### A2. Melhor subconjunto e critérios (notebook, seção 1)
 - **Quase todo o ganho vem de 2 features:** o melhor modelo com 1 feature usa `media_30`; com 2, `media_30` e `amplitude`, nos dois ativos. No WIN, os melhores modelos de cada tamanho não são encaixados (o de 9 features tira `log_negocios`, que estava no de 8).
 - **Os critérios discordam no tamanho, não no resultado:** Cp e AIC escolhem 8 (WDO) e 9 (WIN) features; o BIC, 4 e 6; o R² ajustado, 9 e 10; a validação cruzada, de 6 a 10. No teste, todos ficam entre 18,2% e 18,6% (WDO) e entre 15,4% e 15,6% (WIN).
 - **A regra de um erro-padrão, com blocos de pregões, escolhe 1 feature no WDO e 2 no WIN**, porque o erro-padrão entre blocos é grande; no WDO, isso custa 1,8 ponto no teste.
 
 ![Melhor subconjunto: R² dos 4.095 modelos, critérios e validação cruzada](../figures/ch06_melhor_subconjunto.png)
 
-### A3. Seleção passo a passo
-- **Para a frente e para trás chegam quase aos mesmos modelos;** quando os conjuntos diferem, o RSS fica a menos de 0,6% um do outro. A ordem de entrada é `media_30` e `amplitude` nos dois ativos; o \|retorno\| atual não está entre as 12 primeiras.
+### A3. Seleção passo a passo (notebook, seção 2)
+- **Para a frente e para trás chegam quase aos mesmos modelos;** quando os conjuntos diferem, o RSS no treino fica a menos de 0,6% um do outro. A ordem de entrada é `media_30` e `amplitude` nos dois ativos; o \|retorno\| atual não está entre as 12 primeiras.
 - **Intensidade:** a validação cruzada escolhe de 6 a 12 features, com R² no teste de 18,9% a 19,1% (WDO) e de 15,4% a 15,5% (WIN).
 - **Direção:** Cp e R² ajustado escolhem 23 e 27 features (WDO) e 18 e 20 (WIN), com R² no teste de −0,68% a −2,64%. A validação cruzada escolhe de 0 a 3 features, e a regra de um erro-padrão, nenhuma.
-- **Minutos sorteados estimam R² acima dos blocos** (21,8% contra 21,2% no WDO e 24,9% contra 23,5% no WIN, na intensidade), com um vazamento menor que o do KNN do cap. 5.
+- **Minutos sorteados estimam R² acima dos blocos** (21,8% contra 21,2% no WDO e 24,9% contra 23,5% no WIN, na intensidade), com uma diferença menor que a do KNN do cap. 5.
 
 ![Seleção para a frente: R² de validação e de teste conforme o número de features](../figures/ch06_stepwise.png)
 
-### A4. Ridge
-- **Padronizar é obrigatório:** sem padronização, medir o horário em horas em vez de minutos muda o coeficiente de outra feature (`media_30`, de 0,0299 para 0,0324).
+### A4. Ridge (notebook, seção 3)
+- **Padronizar é necessário:** sem padronização, medir o horário em horas em vez de minutos muda o coeficiente de outra feature (`media_30`, de 0,0299 para 0,0324).
 - **Na intensidade, o ridge ganha pouco de mínimos quadrados:** λ de 0,13 a 0,27, coeficientes com 48% a 72% do tamanho de mínimos quadrados e R² no teste de 19,3% (WDO) e 15,9% a 16,0% (WIN), contra 19,1% e 15,3%.
 - **Na direção, o ridge praticamente desliga as features** (0% a 10% do tamanho de mínimos quadrados), e o R² no teste fica entre −0,26% e +0,09%.
 
-### A5. Lasso
+### A5. Lasso (notebook, seção 4)
 - **Na intensidade, o lasso iguala o ridge com menos features:** com λ escolhido por blocos, 18 features (WDO) e 12 (WIN), com R² no teste de 19,2% e 16,2%. Com a regra de um erro-padrão, sobram 5 ou 6 features, que perdem de 0,7 a 2,6 pontos.
 - **As features que lideram:** `amplitude` e `media_30` nos dois ativos, seguidas de `amplitude_l1` e `media_30_outro` (WDO) e de `amplitude_l2` e `faixa_2` (WIN). O \|retorno\| atual fica de fora.
 - **Entre features correlacionadas, o lasso escolhe um representante:** no WDO, `media_15` entra primeiro no caminho, mas `media_30` fica com quase todo o peso; do par `log_vol` × `log_negocios`, só `log_negocios` entra.
@@ -70,13 +70,13 @@ Em parte. Na intensidade, Cp, AIC, BIC, R² ajustado e validação cruzada escol
 
 ![R² de validação e de teste conforme λ](../figures/ch06_cv_lambda.png)
 
-### A6. PCR e PLS
-- **As 45 features se resumem em poucas direções:** a 1ª componente principal (24% a 25% da variância) é o nível de agitação; a 2ª, o movimento com sinal, com o outro ativo em sentido oposto.
-- **Na PCR, a 1ª componente já faz quase todo o trabalho:** só com ela, o R² no teste é de 19,2% (WDO) e 14,0% (WIN). A validação cruzada escolhe de 34 a 40 componentes, e o PLS de 2 a 6, e os dois chegam a 19,0% (WDO) e de 14,8% a 15,4% (WIN) no teste, como mínimos quadrados com as 45.
+### A6. PCR e PLS (notebook, seção 5)
+- **As 45 features têm muita redundância, mas não se resumem em poucas direções:** a 1ª componente principal explica 24% a 25% da variância e é o nível de agitação; a 2ª, o movimento com sinal, com o outro ativo em sentido oposto; 90% da variância exige 22 ou 23 componentes.
+- **Na PCR, a 1ª componente já faz quase todo o trabalho:** a aposta da PCR, de que as direções de maior variância das features são as que importam para y, vale para ela. Só com a 1ª componente, o R² no teste é de 19,2% (WDO) e 14,0% (WIN). A validação cruzada escolhe de 34 a 40 componentes, e o PLS de 2 a 6, e os dois chegam a 19,0% (WDO) e de 14,8% a 15,4% (WIN) no teste, como mínimos quadrados com as 45.
 
 ![PCR e PLS: R² conforme o número de componentes](../figures/ch06_pcr_pls.png)
 
-### A7. Poucos dados e alta dimensão
+### A7. Poucos dados e alta dimensão (notebook, seções 6 e 7)
 - **Com poucos pregões, a regularização importa:** com 2 pregões de treino, mínimos quadrados com as 45 tem R² no teste de −4,2% (WDO) e −5,8% (WIN); o ridge, 10,1% e 7,7%; o lasso, 13,6% e 2,4%. O melhor é o HAR, com 3 features: 15,5% e 13,1%. A partir de 10 pregões, as 45 features passam o HAR.
 - **Na direção, ridge e lasso ficam perto de zero em todos os tamanhos de treino** (de −0,22% a +0,10%), enquanto mínimos quadrados com as 45 chega a −22,5%.
 - **Com p perto de n, mínimos quadrados decora o treino:** com 3 pregões (~1.700 minutos) e colunas de ruído, o R² no treino vai a 99,95% (WDO) e o do teste a −3.478%; o R² ajustado não avisa.
@@ -86,24 +86,24 @@ Em parte. Na intensidade, Cp, AIC, BIC, R² ajustado e validação cruzada escol
 
 ![Alta dimensão: mínimos quadrados e lasso com colunas de ruído](../figures/ch06_alta_dimensao.png)
 
-### A8. Comparação final
-- **Na intensidade, todos os métodos com as 45 candidatas passam o HAR** por 1,2 a 1,6 ponto (WDO) e 2,3 a 3,3 pontos (WIN), de 2,4 a 7,1 erros-padrão por bootstrap de pregões do teste. O melhor é o ridge no WDO (19,3%) e o lasso no WIN (16,2%); entre si, os métodos ficam a até 0,4 ponto (WDO) e 1,0 ponto (WIN).
+### A8. Comparação final (notebook, seção 8)
+- **Na intensidade, todos os métodos com as 45 candidatas passam o HAR** por 1,2 a 1,6 ponto (WDO) e 2,3 a 3,3 pontos (WIN), de 2,4 a 7,1 erros-padrão por bootstrap de pregões do teste. O melhor é o ridge no WDO (19,3%) e o lasso no WIN (16,2%): como o livro antecipa, nenhum dos dois domina. Entre si, os métodos ficam a até 0,4 ponto (WDO) e 1,0 ponto (WIN).
 - **Na direção, só mínimos quadrados com as 45 se afasta do HAR:** perde 0,99 ponto (WDO) e 2,25 pontos (WIN), 2,2 e 3,3 erros-padrão.
 
-### A9. A amplitude: um modelo enxuto e o teste do tick
+### A9. A amplitude: um modelo enxuto e o teste do tick (notebook, seção 9)
 - **Três features bastam:** o HAR da amplitude tem R² no teste de 19,4% (WDO) e 16,4% (WIN), 1,6 e 3,4 pontos acima do HAR (3,0 e 5,6 erros-padrão), tanto quanto o lasso com as 45 (19,2% e 16,2%). Somar o HAR do \|retorno\| não acrescenta nada (19,3% e 16,4%).
-- **É volatilidade, não o tick:** separando a amplitude em até 1 tick e acima de 1 tick, no WDO o coeficiente da primeira parte é −0,12 (t = −0,6) e o da segunda, 0,17 (t = 8,1). O salto entre o preço de compra e o de venda não prevê nada; a oscilação além dele, sim. Só 2,4% dos minutos do WDO têm amplitude de até 1 tick. No WIN, 99,4% dos minutos têm 6 ticks ou mais, e a pergunta nem se coloca.
+- **O poder de previsão não vem do salto de 1 tick:** separando a amplitude em até 1 tick e acima de 1 tick, no WDO o coeficiente da primeira parte é −0,12 (t = −0,6) e o da segunda, 0,17 (t = 8,1). O salto entre o preço de compra e o de venda não prevê nada; a oscilação além dele, sim. Isso afasta a explicação mais simples de microestrutura; outras não são testáveis sem o livro de ofertas. Só 2,4% dos minutos do WDO têm amplitude de até 1 tick. No WIN, 99,4% dos minutos têm 6 ticks ou mais, e a pergunta nem se coloca.
 
-### A10. O ganho dia a dia
+### A10. O ganho dia a dia (notebook, seção 10)
 - **O HAR da amplitude ganha do HAR em 22 dos 23 pregões, nos dois ativos,** treinando com os pregões anteriores e testando cada dia de 03/11 a 04/12: 2,1 pontos de R² por dia no WDO e 2,9 no WIN, ~8 erros-padrão entre dias. Nos 10 dias do teste, 2,0 pontos (9 de 10 dias) e 3,5 pontos (10 de 10).
 - **O lasso com as 45 fica perto, mas atrás** (1,9 e 2,7 pontos), e mínimos quadrados com as 45 ganha menos (1,5 e 1,9) e em menos dias.
 
 ![Ganho diário de R² sobre o HAR no walk-forward](../figures/ch06_walk_forward.png)
 
-### A11. Horizontes mais longos e a QLIKE
+### A11. Horizontes mais longos e a QLIKE (notebook, seção 11)
 - **A volatilidade de uma janela é bem mais previsível:** o R² do HAR da amplitude vai de 19,4% (1 minuto) a 43,7% (5), 58,4% (15) e 61,8% (30) no WDO, e de 16,4% a 33,0%, 40,2% e 39,3% no WIN.
 - **O HAR da amplitude ganha do HAR em todos os horizontes, em R² e em QLIKE:** por 1,6 a 7,7 pontos de R² no WDO e 3,4 a 14,1 no WIN (de 2,5 a 5,5 erros-padrão), e com QLIKE menor nos 8 casos (de 2,1 a 4,8 erros-padrão).
-- **Os modelos com as 45 candidatas perdem força nos horizontes longos:** no WDO, com 15 e 30 minutos, ficam abaixo do HAR em R² e em QLIKE. No WIN, em 30 minutos, o R² diz que ganham do HAR e a QLIKE diz que perdem, com erros-padrão grandes nos dois casos. As duas medidas pesam os minutos de forma diferente: o erro quadrático é dominado pelos mais agitados; a QLIKE mede o erro relativo de todos.
+- **Os modelos com as 45 candidatas não mostram vantagem clara nos horizontes longos:** no WDO, com 15 e 30 minutos, ficam abaixo do HAR em R² e em QLIKE; no WIN, em 30 minutos, o R² diz que ganham do HAR e a QLIKE diz que perdem. Nenhuma dessas diferenças passa de 2 erros-padrão. As duas medidas pesam os minutos de forma diferente: o erro quadrático é dominado pelos mais agitados; a QLIKE mede o erro relativo de todos.
 
 ![R² no teste conforme o horizonte da volatilidade](../figures/ch06_horizontes.png)
 

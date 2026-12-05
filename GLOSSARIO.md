@@ -133,7 +133,7 @@ Modelo de volatilidade em que a variância de cada período depende do retorno e
 
 ### Amplitude do minuto (*high-low range*)
 A diferença entre a máxima e a mínima do minuto, em bps do fechamento. O \|retorno\| de fechamento a fechamento ignora o que aconteceu dentro do minuto (o preço pode subir e voltar); a amplitude registra essa oscilação e é uma medida de volatilidade mais completa (Parkinson, 1980).
-- **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb), é a feature de maior peso no lasso de intensidade nos dois ativos, à frente do \|retorno\| atual, que fica de fora. O poder de previsão está na parte da amplitude acima de 1 tick (t = 8,1 no WDO); a parte de até 1 tick, que um salto entre compra e venda produz, não prevê nada (t = −0,6): é volatilidade, não microestrutura.
+- **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb), é a feature de maior peso no lasso de intensidade nos dois ativos, à frente do \|retorno\| atual, que fica de fora. O poder de previsão está na parte da amplitude acima de 1 tick (t = 8,1 no WDO); a parte de até 1 tick, que um salto entre compra e venda produz, não prevê nada (t = −0,6). Isso afasta a explicação mais simples de microestrutura.
 
 ### Volatilidade realizada (*realized volatility*)
 Raiz da soma dos retornos ao quadrado num período (aqui, os retornos de 1 minuto de um pregão). Mede quanto o preço oscilou de fato.
@@ -465,7 +465,7 @@ Com dois ativos, a fração $\alpha = (\sigma_Y^2 - \sigma_{XY}) / (\sigma_X^2 +
 ## Seleção e regularização (ISLP cap. 6)
 
 ### Seleção de subconjuntos (*subset selection*)
-A primeira das três famílias de métodos do cap. 6: escolher só algumas das p features e ajustar mínimos quadrados com elas. Inclui a seleção do melhor subconjunto, que compara todos os modelos possíveis, e a seleção passo a passo, que acrescenta ou tira uma feature por vez. O tamanho do modelo é escolhido por Cp, AIC, BIC, R² ajustado ou validação cruzada.
+A primeira das três famílias de métodos do cap. 6: escolher só algumas das p features e ajustar mínimos quadrados com elas. Inclui a seleção do melhor subconjunto, que compara todos os modelos possíveis, e a seleção passo a passo, que acrescenta ou tira uma feature por vez. O tamanho do modelo é escolhido por Cp, AIC, BIC, R² ajustado ou validação cruzada. Em modelos de classificação, o papel do RSS é do **desvio** (*deviance*), −2 vezes a log-verossimilhança.
 - **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb) (seções 1 e 2), com 12 e com 45 candidatas.
 
 ### Seleção do melhor subconjunto (*best subset selection*)
@@ -473,7 +473,7 @@ Para cada tamanho k, ajusta todos os modelos de mínimos quadrados com k das p f
 - **Aqui:** com 12 candidatas e o alvo de intensidade, o melhor modelo de 1 feature usa `media_30`, e o de 2, `media_30` e `amplitude`, nos dois ativos ([cap. 6](notebooks/ch06_model_selection.ipynb), seção 1).
 
 ### Seleção passo a passo (*stepwise selection*): para a frente e para trás (*forward*, *backward*)
-**Para a frente:** começa sem features e acrescenta, a cada passo, a que mais reduz o RSS. **Para trás:** começa com todas e tira, a cada passo, a que menos aumenta o RSS (exige mais observações que features). Avaliam cerca de $p^2/2$ modelos em vez de $2^p$, mas não garantem o melhor subconjunto: uma feature que entrou cedo nunca sai.
+**Para a frente:** começa sem features e acrescenta, a cada passo, a que mais reduz o RSS. **Para trás:** começa com todas e tira, a cada passo, a que menos aumenta o RSS (exige mais observações que features). Avaliam cerca de $p^2/2$ modelos em vez de $2^p$, mas não garantem o melhor subconjunto: uma feature que entrou cedo nunca sai. As **abordagens híbridas** (*hybrid stepwise*) acrescentam features como a seleção para a frente, mas podem tirar, a cada passo, uma que deixou de ajudar.
 - **Aqui:** com 45 candidatas, as duas chegam quase aos mesmos modelos; quando os conjuntos diferem, o RSS fica a menos de 0,6% um do outro.
 
 ### Cp, AIC, BIC e R² ajustado (*adjusted R²*)
@@ -494,7 +494,10 @@ Mínimos quadrados com uma penalidade na soma dos coeficientes ao quadrado (norm
 - **Aqui:** com 12 mil minutos e 45 features, o ridge ganha pouco de mínimos quadrados na intensidade (19,3% contra 19,1% de R² no teste no WDO); na direção, praticamente zera os coeficientes.
 
 ### Lasso (*least absolute shrinkage and selection operator*)
-Mínimos quadrados com uma penalidade na soma dos valores absolutos dos coeficientes (norma ℓ1): minimiza $RSS + \lambda \sum_j |\beta_j|$. A penalidade ℓ1 zera coeficientes, então o lasso também seleciona features e dá um modelo **esparso**. Com features muito correlacionadas, tende a ficar com uma e zerar as outras, e qual fica pode mudar com a amostra.
+Mínimos quadrados com uma penalidade na soma dos valores absolutos dos coeficientes (norma ℓ1): minimiza $RSS + \lambda \sum_j |\beta_j|$. A penalidade ℓ1 zera coeficientes, então o lasso também seleciona features e dá um modelo **esparso** (*sparse*).
+- **Penalidade × restrição** (*constraint formulation*): é o mesmo que minimizar o RSS sujeito a $\sum_j |\beta_j| \le s$ (no ridge, $\sum_j \beta_j^2 \le s$). Com duas features, a restrição do lasso é um losango, e a do ridge, um círculo; as curvas de nível do RSS costumam tocar o losango num vértice, onde um coeficiente é zero. É a geometria que explica os zeros.
+- **Limiarização suave** (*soft thresholding*): com features não correlacionadas, o lasso subtrai uma quantia fixa de cada coeficiente de mínimos quadrados e zera os que ficariam com sinal trocado; o ridge divide todos pelo mesmo fator.
+- **Ridge ou lasso?** Nenhum domina: o lasso tende a ganhar quando poucas features têm efeito, e o ridge, quando muitas têm efeitos pequenos. Com features muito correlacionadas, tende a ficar com uma e zerar as outras, e qual fica pode mudar com a amostra.
 - **Aqui:** na intensidade, com λ escolhido por blocos de pregões, fica com 18 features (WDO) e 12 (WIN), lideradas por `amplitude` e `media_30`; só as de maior peso entram em todos os folds. Na direção, fica sem features.
 
 ### Parâmetro de ajuste (*tuning parameter*, λ)
@@ -505,10 +508,10 @@ O ridge é a estimativa mais provável dos coeficientes quando, antes de ver os 
 
 ### Redução de dimensão (*dimension reduction*)
 A terceira família de métodos do cap. 6: trocar as p features por M < p combinações lineares delas e fazer mínimos quadrados de y nessas combinações. A regressão em componentes principais (PCR) escolhe as combinações sem olhar para y; os mínimos quadrados parciais (PLS), olhando.
-- **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb) (seção 5), as 45 features se resumem em poucas direções, e a 1ª, o nível de agitação, já prevê quase tanto quanto todas.
+- **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb) (seção 5), a 1ª componente das 45 features, o nível de agitação, explica só 25% da variância delas, mas já prevê a intensidade quase tanto quanto as componentes escolhidas por validação cruzada.
 
 ### Regressão em componentes principais (*principal components regression*, PCR)
-Resume as p features padronizadas em M combinações lineares, as **componentes principais** (as direções em que X mais varia), e faz mínimos quadrados de y nelas. As componentes são escolhidas sem olhar para y; com M = p, é a regressão linear comum.
+Resume as p features padronizadas em M combinações lineares, as **componentes principais** (*principal components*, as direções em que X mais varia), e faz mínimos quadrados de y nelas. As componentes são escolhidas sem olhar para y; com M = p, é a regressão linear comum. Não seleciona features (cada componente combina todas) e supõe que as direções de maior variância de X são as que importam para y.
 - **Aqui:** a 1ª componente das 45 candidatas é o nível de agitação, e a 2ª, o movimento com sinal. Só com a 1ª, a PCR já tem R² no teste de 19,2% (WDO) e 14,0% (WIN) na intensidade.
 
 ### Mínimos quadrados parciais (*partial least squares*, PLS)
@@ -533,7 +536,7 @@ O comportamento do mercado muda ao longo do tempo (volatilidade, volume, correla
 
 ### QLIKE e funções de perda robustas (*robust loss functions*)
 Em previsão de volatilidade, o alvo observado (um retorno ao quadrado, uma volatilidade realizada) é só uma medida ruidosa da volatilidade verdadeira. Patton (2011) mostra que, nessa situação, só algumas funções de perda ordenam as previsões corretamente: o erro quadrático na escala da **variância** e a **QLIKE**, $L = \log f + \hat\sigma^2/f$, com f a previsão da variância e $\hat\sigma^2$ a variância realizada. O erro quadrático na escala da volatilidade, que é o do R² deste estudo, não tem essa garantia. A QLIKE mede o erro relativo, então um período calmo pesa tanto quanto um agitado, e pune mais prever volatilidade baixa demais do que alta demais.
-- **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb) (seção 11), o HAR da amplitude ganha do HAR em QLIKE em todos os horizontes; com 30 minutos no WIN, os modelos com 45 features ganham do HAR em R² e perdem em QLIKE.
+- **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb) (seção 11), o HAR da amplitude ganha do HAR em QLIKE em todos os horizontes; com 30 minutos no WIN, os modelos com 45 features ganham do HAR em R² e perdem em QLIKE, mas nenhuma das duas diferenças passa de 2 erros-padrão.
 
 ### Validação *walk-forward*
 Treinar com o passado e testar no período seguinte, avançando a janela no tempo. É a forma correta de validar em séries temporais. O k-fold aleatório mistura passado e futuro e vaza informação (cap. 5 do ISLP). Com **janela expansiva**, o treino acumula todo o passado; com **janela móvel**, só os últimos períodos.
