@@ -8,7 +8,7 @@ Conceitos de mercado, microestrutura e estatística que aparecem neste estudo. C
 
 ## Mercado e contratos
 
-### WDO e WIN (minicontratos futuros)
+### WDO e WIN (minicontratos futuros; *mini futures*)
 Contratos futuros negociados na B3. **WDO** (mini dólar) vale US$ 10 mil. **WIN** (mini Ibovespa) vale R$ 0,20 por ponto do índice. Os dois são os ativos mais negociados da bolsa, com milhões de negócios por dia.
 - **Aqui:** são os dois ativos estudados.
 
@@ -21,11 +21,11 @@ O menor passo em que o preço pode mudar: **0,5 ponto no WDO** (R$ 5 por contrat
 Em cada momento existem vários contratos de WDO e WIN, um para cada mês de vencimento (ex.: `WINZ26` vence em dezembro de 2026). O vencimento principal é o mais negociado do dia, e é ele que representa o "preço do mercado".
 - **Aqui:** `front_month()` em [src/features.py](src/features.py) fica só com ele.
 
-### Rolagem
+### Rolagem (*roll*, *rollover*)
 Quando um contrato se aproxima do vencimento, o mercado migra para o seguinte. Os preços dos dois são um pouco diferentes, então a troca cria um pequeno salto artificial na série. No dólar futuro, a diferença tem causa conhecida: pela **paridade coberta de juros**, o preço futuro é aproximadamente o dólar à vista × (1 + juro em reais) / (1 + juro em dólar) até o vencimento. Como o juro em reais é maior, o vencimento seguinte embute mais um mês desse diferencial e fica acima do anterior.
 - **Aqui:** o WDO rolou de `WDOX26` para `WDOZ26` em 30/10/2026 e de `WDOZ26` para `WDOF27` em 30/11/2026. Na segunda rolagem, o vencimento de janeiro negociava 33 pontos (27/11) e 44 pontos (30/11) acima do de dezembro, na mediana dos minutos com negócios nos dois, ou ~0,6% a 0,8% ([notebook 00](notebooks/00_exploracao_wdo_win.ipynb)). Por isso, a comparação entre o fechamento de 27/11 e a abertura de 30/11 tem um salto artificial; os retornos de 1 minuto, calculados dentro do pregão, não.
 
-### Leilão de abertura e de fechamento
+### Leilão de abertura e de fechamento (*opening* e *closing auction*)
 Períodos em que as ordens se acumulam sem negociar e depois são executadas todas a um único preço. A abertura pode ser estendida quando o preço se move demais.
 - **Aqui:** explica a pausa na abertura de 26/10 e a barra do WIN às 18:31. A negociação contínua do WIN termina às 18:24:59 (em 28/10, às 18:25:00, e em 25/11, às 18:24:58). Às 18:31, o leilão de fechamento executa de uma vez, num preço único e em no máximo 6 ms, de 800 a 3.100 negócios (8 a 31 mil contratos). `trading_segments()` em [src/features.py](src/features.py) evita que esses saltos virem "retornos de 1 minuto".
 - **Limitação para a tick rule:** num leilão não há agressor. Todos os negócios saem no mesmo preço e herdam o sinal do último negócio antes do leilão.
@@ -38,44 +38,44 @@ Diferença entre o fechamento de um pregão e a abertura do seguinte, causada po
 
 ## Microestrutura
 
-### Livro de ofertas, bid e ask
+### Livro de ofertas (*order book*), bid e ask
 O livro reúne as ordens limitadas que esperam execução. O **bid** é a melhor oferta de compra (o maior preço que alguém aceita pagar) e o **ask** é a melhor oferta de venda (o menor preço que alguém aceita receber). O *spread* é a diferença entre os dois.
 
-### Negócio × ordem
+### Negócio × ordem (*trade* × *order*)
 Um **negócio** é uma execução entre uma corretora compradora e uma vendedora. Uma **ordem** grande a mercado consome várias ordens do livro e gera vários negócios no mesmo milissegundo.
 - **Aqui:** cerca de 80% dos negócios dividem o milissegundo com outro, e a maior rajada foi de 4.379 negócios do WIN em 1 ms ([notebook 00](notebooks/00_exploracao_wdo_win.ipynb)).
 
-### Tamanho do negócio: contagem × volume
+### Tamanho do negócio (*trade size*): contagem × volume
 Uma estatística sobre negócios pode ser feita **por contagem** (cada negócio vale 1) ou **ponderada pelo volume** (cada negócio vale o número de contratos). Quando a distribuição do tamanho é muito assimétrica, as duas contam histórias diferentes.
 - **Aqui:** 68% dos negócios do WDO são de 1 contrato, mas eles movimentam só 16% do volume. Já os negócios de 11 contratos ou mais são menos de 8% e carregam ~60% dos contratos ([notebook 00](notebooks/00_exploracao_wdo_win.ipynb)).
 - **Limitação:** o tamanho do *negócio* não é o tamanho da *ordem*. Uma ordem grande que encontra várias ordens pequenas no livro vira vários negócios pequenos.
 
-### Negócio direto (oferta direta)
+### Negócio direto (oferta direta; *cross trade*)
 Pela regra da B3 (Manual de Procedimentos Operacionais de Negociação), a oferta direta é "composta por uma oferta de compra e uma oferta de venda [...] registradas simultaneamente por um mesmo preço e pelo mesmo participante, representando o cliente comprador e o cliente vendedor". A B3 só aceita a oferta direta entre a melhor oferta de compra e a de venda (ou nelas, para ordens grandes), rejeita durante leilão e exige um lote mínimo (500 contratos no WDO e no WIN, pelo Ofício Circular 176/2022-PRE; o valor é revisado). Não há agressor.
 - **Fonte:** [parecer da CVM sobre ofertas diretas (2021)](https://conteudo.cvm.gov.br/export/sites/cvm/decisoes/anexos/2021/20211123/2389_21.pdf), que reproduz a regra do MPO, e [OC 176/2022-PRE](https://www.b3.com.br/data/files/51/B1/C5/83/E6D05810F534EB48AC094EA8/OC%20176-2022%20PRE%20Regras%20para%20Registro%20de%20Ofertas%20Diretas%20%E2%80%93%20Tamanho%20M%C3%ADnimo%20e%20Thresholds%20de%20Ofertas%20Diretas...%20(PT).pdf).
 - **Proxy usada aqui:** o arquivo público não marca os diretos. `direct_trade_proxy()` em [src/features.py](src/features.py) marca os negócios com a mesma corretora dos dois lados, pelo menos 500 contratos e fora dos leilões. A regra diz como um direto tem de ser, mas não garante que todo negócio assim seja direto. Uma corretora que agrediu uma oferta de outro cliente dela também passa no filtro.
 - **Aqui:** acima de 5.000 contratos, 98–100% dos negócios têm a mesma corretora dos dois lados, contra 17–39% nos negócios comuns ([notebook 00](notebooks/00_exploracao_wdo_win.ipynb)). Para a tick rule eles são ruído, porque um negócio direto de 30 mil contratos vira uma "agressão" falsa. Por isso as barras têm `imbalance` (todos os negócios) e `imbalance_sem_diretos` (sem a proxy).
 
-### Cauda longa e função de sobrevivência (CCDF)
+### Cauda longa e função de sobrevivência (*heavy tail*, *survival function*, CCDF)
 A **função de sobrevivência** P(X ≥ x) dá, para cada valor x, a fração das observações que são pelo menos x. Em escala log-log, uma distribuição de **cauda curta** (como a exponencial) despenca, enquanto uma de **cauda longa** desce quase em linha reta e chega a valores enormes. Uma reta em log-log é a marca de uma *cauda de potência*.
 - **Por que importa:** com cauda longa, a média é puxada por poucos valores extremos e descreve mal o caso típico.
 - **Aqui:** o tamanho dos negócios. Com a mesma média, uma distribuição de cauda curta tornaria um negócio de 100 contratos praticamente impossível (0,7 em 1 trilhão no WDO). Nos dados, é 1 em cada 406, e 1 em cada ~42 mil negócios do WDO tem pelo menos 1.000 contratos.
 - **Como ler o gráfico:** os dois eixos estão em **escala logarítmica** (cada marca vale 10 vezes a anterior), para caberem frações de 1 até 0,00000001. Uma curva quase reta quer dizer que, cada vez que o tamanho é multiplicado por 10, a chance cai por um fator parecido.
 
-### Distribuição geométrica
+### Distribuição geométrica (*geometric distribution*)
 A "exponencial" dos números inteiros: cada passo (aqui, cada contrato a mais) multiplica a probabilidade por um fator fixo. É o exemplo clássico de **cauda curta**, porque a probabilidade cai rápido demais para produzir valores enormes.
 - **Aqui:** é a linha tracejada de referência no gráfico de P(tamanho ≥ x) do [notebook 00](notebooks/00_exploracao_wdo_win.ipynb), com a mesma média dos dados (fator 0,75 por contrato no WDO).
 
-### Curva de concentração
+### Curva de concentração (*concentration curve*)
 Ordena os itens do maior para o menor e mostra que fração do total os x% maiores carregam. Se todos fossem iguais, a curva seria a diagonal. Quanto mais longe dela, mais concentrado.
 - **Aqui:** os 1% maiores negócios carregam 24% do volume do WDO e 13% do WIN.
 
-### Corretora (participante de negociação) e seu código
+### Corretora (participante de negociação; *broker*) e seu código
 A instituição que envia as ordens dos clientes à bolsa. No arquivo negócio a negócio, cada negócio traz o **código numérico** da corretora compradora e o da vendedora, mas não o cliente. O código é o do perfil "Participante de Negociação Pleno" na lista oficial de participantes da B3.
 - **Limitação:** a mesma corretora dos dois lados quer dizer que ela atendeu quem comprou e quem vendeu, normalmente dois clientes diferentes, e não que alguém negociou consigo mesmo.
 - **Aqui:** `src/corretoras.py` traduz os 31 códigos que aparecem em WDO e WIN para nomes curtos (3 = XP, 85 = BTG, 1618 = IDEAL…). O mercado é concentrado: as 5 maiores corretoras fazem 70% do volume do WDO e 84% do WIN ([notebook 00](notebooks/00_exploracao_wdo_win.ipynb)).
 
-### Agressor
+### Agressor (*aggressor*)
 Quem toma a iniciativa do negócio, enviando uma ordem a mercado contra uma ordem que já estava no livro. Comprar "agredindo" o ask indica pressão compradora; vender no bid indica pressão vendedora.
 
 ### Tick rule (regra do tick)
@@ -92,7 +92,7 @@ Um jeito de **estimar** o agressor quando os dados não o informam (Lee & Ready,
 Mesmo com o "preço justo" parado, os negócios alternam entre o bid e o ask, e o preço observado oscila. Isso cria uma **autocorrelação negativa artificial** nos retornos de prazo muito curto (Roll, 1984).
 - **Aqui:** no [cap. 4](notebooks/ch04_classification.ipynb), entre os minutos do WDO que se moveram, um minuto de alta tende a ser seguido de queda (p-valor 0,0001 no treino), o padrão esperado do *bid-ask bounce*. No [notebook 00](notebooks/00_exploracao_wdo_win.ipynb), a mesma reversão, medida no retorno em bps, fica no limite da significância com erros HAC (p-valor 0,017 sem 26/10) e se firma a cada amostra. Ela melhora pouco a classificação no teste (1 ponto, ~1,5 erro-padrão). Confirmar a causa exigiria o livro de ofertas, que os dados não têm.
 
-### Barras de tempo e OHLC
+### Barras de tempo (*time bars*) e OHLC
 Agrupar os negócios em intervalos fixos (aqui, 1 minuto) e resumir cada um em **O**pen, **H**igh, **L**ow e **C**lose (abertura, máxima, mínima e fechamento), mais volume e número de negócios.
 - **Aqui:** `time_bars()` em [src/features.py](src/features.py).
 
@@ -103,14 +103,14 @@ Agrupar os negócios em intervalos fixos (aqui, 1 minuto) e resumir cada um em *
 
 ## Retornos e estatística descritiva
 
-### Log-retorno
+### Log-retorno (*log return*)
 log(preço atual / preço anterior). Para movimentos pequenos fica quase igual ao retorno percentual. A vantagem é que log-retornos de períodos seguidos podem ser somados.
 - **Aqui:** coluna `ret` das barras.
 
 ### bps (*basis points*, pontos-base)
 1 bp = 0,01%. Unidade prática para retornos pequenos, como os de 1 minuto.
 
-### Curtose e caudas gordas
+### Curtose e caudas gordas (*kurtosis*, *fat tails*)
 A curtose mede o peso das caudas da distribuição, ou seja, a frequência de eventos extremos. A distribuição normal tem curtose 3; acima disso, a distribuição é **leptocúrtica** (caudas gordas).
 - **Aqui:** os retornos de 1 minuto têm curtose 11 (WDO) e 19 (WIN). Movimentos extremos são muito mais comuns do que a normal prevê. A curtose depende de poucos minutos: no WDO, uma única queda de 47 bps em 1 minuto (19/11, 12:03) faz boa parte dela. Sorteando pregões no bootstrap, o intervalo de 95% vai de 8,1 a 15,3 (WDO) e de 9,8 a 23,4 (WIN) ([cap. 5](notebooks/ch05_resampling.ipynb), seção 7.4).
 
@@ -118,7 +118,7 @@ A curtose mede o peso das caudas da distribuição, ou seja, a frequência de ev
 Mede se a distribuição pende para um lado. Negativa: quedas fortes são mais comuns que altas fortes. Positiva: o contrário.
 - **Limitação:** é muito sensível a poucos pontos. Aqui, a assimetria do WIN muda de −0,02 para −0,34 só de tirar 26/10.
 
-### Autocorrelação (ACF)
+### Autocorrelação (*autocorrelation*, ACF)
 A correlação de uma série com ela mesma defasada em k períodos ("lag k"): o minuto anterior ajuda a prever o próximo? A banda ±1,96/√n indica até onde o valor ainda é indistinguível de zero.
 - **Limitação:** a banda supõe variância constante. Com aglomeração de volatilidade, ela fica estreita demais e exagera a significância.
 - **Aqui:** no [notebook 00](notebooks/00_exploracao_wdo_win.ipynb), sem 26/10, o lag 1 do WDO (−0,030) fica fora da banda; com erros HAC, o t cai de −4,1 para −2,4 (p-valor 0,017) e continua significativo a 5%, mas por pouco.
@@ -131,15 +131,15 @@ Períodos agitados tendem a vir seguidos de períodos agitados, e calmos de calm
 Modelo de volatilidade em que a variância de cada período depende do retorno e da variância do período anterior: $\sigma_t^2 = \omega + a\,r_{t-1}^2 + b\,\sigma_{t-1}^2$ (Bollerslev, 1986). Reproduz a aglomeração de volatilidade; $a + b$ mede a persistência (perto de 1, a volatilidade demora a voltar ao normal).
 - **Aqui:** o [cap. 5](notebooks/ch05_resampling.ipynb) (seção 7.3) usa um GARCH com persistência de 0,95 para gerar séries com resposta conhecida e testar os métodos de bootstrap.
 
-### Amplitude do minuto
+### Amplitude do minuto (*high-low range*)
 A diferença entre a máxima e a mínima do minuto, em bps do fechamento. O \|retorno\| de fechamento a fechamento ignora o que aconteceu dentro do minuto (o preço pode subir e voltar); a amplitude registra essa oscilação e é uma medida de volatilidade mais completa (Parkinson, 1980).
 - **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb), é a feature de maior peso no lasso de intensidade nos dois ativos, à frente do \|retorno\| atual, que fica de fora. O poder de previsão está na parte da amplitude acima de 1 tick (t = 8,1 no WDO); a parte de até 1 tick, que um salto entre compra e venda produz, não prevê nada (t = −0,6): é volatilidade, não microestrutura.
 
-### Volatilidade realizada
+### Volatilidade realizada (*realized volatility*)
 Raiz da soma dos retornos ao quadrado num período (aqui, os retornos de 1 minuto de um pregão). Mede quanto o preço oscilou de fato.
 - **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb) (seção 11), o alvo `vol_fwd_h` é a raiz da média dos retornos ao quadrado dos próximos h minutos. Ela é bem mais previsível que o \|retorno\| de 1 minuto: com o HAR da amplitude, R² no teste de 62% (WDO) e 39% (WIN) para h = 30, contra 19% e 16% para h = 1.
 
-### Média móvel exponencial (EWMA)
+### Média móvel exponencial (*exponentially weighted moving average*, EWMA)
 Média em que o peso de cada observação cai geometricamente com a idade: $v_t = \lambda v_{t-1} + (1-\lambda) x_t$. A **meia-vida** é o tempo para o peso cair pela metade. É a referência clássica para estimar volatilidade recente (RiskMetrics, J.P. Morgan, 1996).
 - **Aqui:** no [cap. 4](notebooks/ch04_classification.ipynb), a EWMA do \|retorno\| dentro do pregão, com meia-vida de 20 minutos (WDO) e 10 (WIN), escolhida na validação. Sozinha, ela ordena os minutos extremos melhor que as 9 features (AUC de 0,764 e 0,777, contra 0,742 e 0,758).
 
@@ -152,13 +152,13 @@ Regressão da volatilidade seguinte em médias da volatilidade passada em janela
 
 ## Regressão e inferência
 
-### OLS (mínimos quadrados ordinários)
+### OLS (mínimos quadrados ordinários; *ordinary least squares*)
 A regressão linear comum (cap. 3 do ISLP): encontra a reta que minimiza a soma dos erros ao quadrado. O **beta** diz quanto Y muda, em média, quando X aumenta em 1 unidade.
 
-### Erro-padrão e estatística t
+### Erro-padrão e estatística t (*standard error*, *t-statistic*)
 O erro-padrão mede a incerteza da estimativa do beta. A estatística t = beta / erro-padrão diz quantos erros-padrão o beta está longe de zero. Como regra prática, |t| > 2 costuma ser considerado significativo a 5%.
 
-### p-valor
+### p-valor (*p-value*)
 A probabilidade de ver um beta pelo menos tão longe de zero quanto o estimado *se o efeito verdadeiro fosse zero*. É outra forma de ler a estatística t: |t| ≈ 1,96 corresponde a p ≈ 0,05. Quanto menor o p-valor, mais difícil explicar o resultado só por acaso.
 - **Limitação:** o p-valor não é a probabilidade de o efeito ser real, e nem diz se o efeito é grande. Com muitos testes, p < 0,05 aparece por acaso (ver testes múltiplos). Ele também herda os problemas do erro-padrão: com erros correlacionados, o p-valor comum sai pequeno demais, e por isso aqui ele vem dos erros HAC.
 - **Aqui:** as tabelas de regressão do [notebook 00](notebooks/00_exploracao_wdo_win.ipynb) mostram t e p-valor lado a lado.
@@ -166,17 +166,17 @@ A probabilidade de ver um beta pelo menos tão longe de zero quanto o estimado *
 ### R²
 A fração da variação de Y explicada pelo modelo, de 0 a 1 quando medida nos próprios dados do ajuste (com intercepto). Na regressão simples, é a correlação entre X e Y ao quadrado. Em retornos de curto prazo, valores muito pequenos (como 0,1%) já são comuns, e mesmo assim podem ter valor econômico se forem estáveis.
 
-### Erros-padrão HAC (Newey-West)
+### Erros-padrão HAC (Newey-West; *heteroskedasticity and autocorrelation consistent*)
 *Heteroskedasticity and Autocorrelation Consistent.* A fórmula padrão do erro-padrão supõe erros independentes e com variância constante. Em finanças isso falha: a volatilidade muda ao longo do tempo e observações vizinhas se influenciam. O resultado é um erro-padrão pequeno demais, e coisas parecem significativas sem ser. O HAC corrige o erro-padrão para esses dois problemas. O beta não muda, só a incerteza em volta dele.
 - **Aqui:** as regressões do [notebook 00](notebooks/00_exploracao_wdo_win.ipynb) usam `cov_type="HAC"`. No teste de reversão de 1 minuto, o HAC reduz o |t| quase pela metade em relação ao erro-padrão comum.
 - **Limitação:** com poucas defasagens (aqui, 5 minutos), o HAC só captura a dependência entre observações próximas. Quando o regime dura o dia inteiro, ele também subestima a incerteza: na inclinação do cap. 3, o bootstrap por pregões dá um erro-padrão 2,6 vezes o HAC ([cap. 5](notebooks/ch05_resampling.ipynb), seção 7.2).
 
-### Retornos sobrepostos
+### Retornos sobrepostos (*overlapping returns*)
 Retornos de horizonte maior que o intervalo das observações compartilham minutos: o retorno de 9h00–9h05 e o de 9h01–9h06 têm 4 minutos em comum. Isso cria autocorrelação nos erros da regressão por construção, mesmo sem nenhum sinal.
 - **Por que importa:** sem correção, os t ficam inflados. O HAC precisa de `maxlags` pelo menos igual ao horizonte.
 - **Aqui:** os testes de 5 e 15 minutos do [notebook 00](notebooks/00_exploracao_wdo_win.ipynb) usam `maxlags` = horizonte + 5.
 
-### Testes múltiplos e correção de Bonferroni
+### Testes múltiplos e correção de Bonferroni (*multiple testing*, *Bonferroni correction*)
 Com um limite de 5%, 1 em cada 20 testes dá "significativo" por puro acaso. Ao testar muitas hipóteses, algum falso positivo é quase certo. Bonferroni divide o nível de significância pelo número de testes: com 18 testes, o |t| exigido sobe de ~2 para ~3. É o tema do cap. 13 do ISLP.
 - **Aqui:** no [notebook 00](notebooks/00_exploracao_wdo_win.ipynb), nenhum dos 18 testes registrados (2 ativos × 3 horizontes × 3 preditores) passa de |t| > 1,96, nem precisaria da correção (|t| > 2,99). Com 18 testes, o acaso sozinho já daria em média 0,9 "significativo". Com 20 pregões, passava o "WDO antecipa o WIN em 1 minuto" (t = −2,7); com 22, ele caiu para −1,7, e passou o fluxo do WIN "prevendo" 5 minutos (t = −2,0); com 27, esse também caiu, para −0,6. Com 32, o maior \|t\| é 1,94, da reversão do WDO, que fica mais forte a cada amostra, como se espera de um efeito real. Falsos positivos mudam de lugar quando a amostra cresce.
 
@@ -184,7 +184,7 @@ Com um limite de 5%, 1 em cada 20 testes dá "significativo" por puro acaso. Ao 
 Quando o movimento de um ativo hoje ajuda a prever o movimento de outro **depois**. É diferente de correlação no mesmo instante, que não serve para prever nada.
 - **Aqui:** WDO e WIN têm correlação de −0,47 no mesmo minuto, mas nenhum antecipa o outro em 1 a 15 minutos.
 
-### Correlação × causalidade
+### Correlação × causalidade (*correlation* × *causation*)
 Duas variáveis andarem juntas não quer dizer que uma cause a outra. As duas podem estar reagindo a uma terceira coisa, como uma notícia.
 - **Aqui:** volume e volatilidade sobem juntos, mas isso não prova que o volume causa a volatilidade.
 
@@ -192,68 +192,68 @@ Duas variáveis andarem juntas não quer dizer que uma cause a outra. As duas po
 
 ## Aprendizado estatístico (ISLP cap. 2)
 
-### f(X), erro redutível e erro irredutível
+### f(X), erro redutível e erro irredutível (*reducible* e *irreducible error*)
 O ponto de partida do curso é **Y = f(X) + ε**. O melhor palpite para Y quando se conhece X é f(x) = E[Y | X = x], a média de Y entre os casos com aquele x. Essa f ideal se chama **função de regressão**, e é ela que minimiza o erro quadrático médio. O erro de um modelo tem duas partes: a **redutível**, que vem de estimar f mal e diminui com um modelo melhor, e a **irredutível**, que é a variância de ε. Essa segunda nenhum modelo elimina, porque ε depende de coisas que não estão em X.
 - **Por que importa:** em retornos de curto prazo, quase todo o erro é irredutível.
 - **Limitação:** o erro só é "irredutível" em relação às features escolhidas. Com outra informação, parte dele poderia ser explicada.
 - **Aqui:** seção 1 do [notebook do cap. 2](notebooks/ch02_statistical_learning.ipynb). A direção do próximo minuto é quase toda irredutível, e a intensidade não.
 
-### Flexibilidade de um modelo
+### Flexibilidade de um modelo (*flexibility*)
 O quanto um modelo consegue se dobrar para seguir os dados. Uma reta é pouco flexível, porque só tem inclinação e intercepto. Um KNN com K=1 é flexível ao extremo, porque cada previsão copia o ponto mais próximo. Mais flexibilidade significa menos viés e mais variância.
 - **Aqui:** no KNN, a flexibilidade é 1/K. Os gráficos do [notebook do cap. 2](notebooks/ch02_statistical_learning.ipynb) usam 1/K no eixo horizontal.
 
-### Modelo paramétrico (estruturado) × não paramétrico
+### Modelo paramétrico (estruturado) × não paramétrico (*parametric* × *non-parametric*)
 Um modelo **paramétrico** supõe uma forma para f (por exemplo, uma reta) e estima poucos números. É estável, mas erra se a forma estiver errada. Um modelo **não paramétrico**, como o KNN, não supõe forma nenhuma. Ele se adapta melhor, mas precisa de muito mais dados e sofre com muitas features.
 - **Exemplo intermediário:** o modelo **quadrático** (y = b0 + b1·x + b2·x²) continua paramétrico e é estimado como uma regressão linear, mas consegue fazer curva.
 - **Aqui:** na seção 1 do [notebook do cap. 2](notebooks/ch02_statistical_learning.ipynb), reta, parábola e KNN aparecem lado a lado.
 
-### Interpretabilidade, parcimônia e caixa-preta
+### Interpretabilidade, parcimônia e caixa-preta (*interpretability*, *parsimony*, *black box*)
 Quanto mais flexível o modelo, mais difícil entender *por que* ele prevê o que prevê. Uma regressão linear mostra o efeito de cada feature num coeficiente. Um KNN ou um boosting (cap. 8) são **caixas-pretas**. **Parcimônia** é preferir o modelo mais simples, com menos features, quando ele prevê quase tão bem quanto o complexo.
 - **Aqui:** na seção 5, uma linear com só 3 features (as defasagens de |ret|) chega a 11,8% de R² no WDO, perto dos 12,3% do melhor KNN (escolhido olhando o teste).
 
-### KNN (K vizinhos mais próximos)
+### KNN (K vizinhos mais próximos; *K-nearest neighbors*)
 Para prever num ponto x, o KNN pega os K exemplos do treino mais próximos de x. Na **regressão**, tira a média do Y deles. Na **classificação**, escolhe a classe mais frequente entre eles. É a forma mais direta de estimar E[Y | X = x].
 - **Limitação:** usa distância, então as features precisam estar na mesma escala (ver padronização). Também sofre com a maldição da dimensionalidade.
 - **Aqui:** `KNeighborsRegressor` e `KNeighborsClassifier` (scikit-learn) no [notebook do cap. 2](notebooks/ch02_statistical_learning.ipynb).
 
-### Viés de borda do KNN
+### Viés de borda do KNN (*boundary bias*)
 Nas pontas da faixa de x, os K vizinhos mais próximos ficam todos de um lado só. No extremo superior, por exemplo, eles têm x menor que o ponto previsto. A média deles puxa a previsão para o centro, e a curva estimada "achata" nas bordas mesmo quando a relação verdadeira não achata. Quanto maior o K, maior o efeito.
 - **Aqui:** no WIN, para os minutos do 0,1% maior \|retorno\| (57 bps em média), o KNN com K=500 prevê 9 bps no minuto seguinte, enquanto a média real é 22 bps ([notebook do cap. 2](notebooks/ch02_statistical_learning.ipynb), seção 1).
 
-### Padronização
+### Padronização (*standardization*)
 Subtrair a média e dividir pelo desvio-padrão de cada feature, para que todas fiquem na mesma escala. Sem isso, no KNN, uma feature medida em minutos (0 a 560) dominaria outra medida em bps (0 a 10) só por causa da unidade. A média e o desvio-padrão vêm **só do treino**, para não vazar informação do teste.
 - **Aqui:** `StandardScaler` antes de cada KNN.
 
-### Treino × teste e MSE
+### Treino × teste (*training* × *test set*) e MSE
 O modelo é ajustado no **treino** e avaliado no **teste**, que são dados que ele não viu. O **MSE** (*mean squared error*) é a média dos erros ao quadrado. O MSE de treino sempre cai quando o modelo fica mais flexível. O que interessa é o de teste.
 
 ### Overfitting (sobreajuste)
 Quando o modelo decora o ruído do treino: erro de treino baixo e erro de teste alto.
 - **Aqui:** o KNN com K=1 tem erro de treino zero e é o pior modelo no teste, com R² fora da amostra de −87% a −98% na direção.
 
-### Trade-off viés-variância
+### Trade-off viés-variância (*bias-variance trade-off*)
 O erro de teste esperado é a soma de três partes: **viés²**, o erro por o modelo ser simples demais para a forma verdadeira de f; **variância**, o quanto a previsão muda se o modelo for treinado em outra amostra; e o **erro irredutível**. Aumentar a flexibilidade troca viés por variância. O ótimo fica no meio, e por isso a curva de erro de teste tem forma de "U".
 - **Aqui:** na seção 3.1 do [notebook do cap. 2](notebooks/ch02_statistical_learning.ipynb), uma simulação com f conhecido mede as três partes separadamente.
 
-### Maldição da dimensionalidade
+### Maldição da dimensionalidade (*curse of dimensionality*)
 Com muitas features, os pontos ficam espalhados e até os "vizinhos mais próximos" estão longe. Métodos locais, como o KNN, pioram rápido.
 - **Aqui:** com 9 features, o raio da vizinhança que contém 10% dos minutos já cobre ~60% da distância típica entre dois minutos quaisquer. Com 50 features de ruído, o KNN perde metade ou mais do R² e a regressão linear quase nada.
 
-### R² fora da amostra (MSE relativo)
+### R² fora da amostra (*out-of-sample R²*; MSE relativo)
 MSE relativo = MSE do modelo no teste / MSE do chute ingênuo (prever sempre a média do treino). R² fora da amostra = 1 − MSE relativo: quanto do erro do chute ingênuo o modelo elimina em dados que não viu. Se for positivo, o modelo acrescenta informação. Se for negativo, ele é **pior** do que não saber nada, algo que o R² dentro da amostra nunca mostra: no ajuste, a regressão linear sempre pode zerar os coeficientes e reproduzir a média, mas no teste não há essa garantia. É a medida usual na literatura de previsão de retornos (Campbell e Thompson, 2008), em que a maioria dos preditores publicados tem R² fora da amostra negativo (Welch e Goyal, 2008).
 - **Como ler um valor negativo:** perto de zero (como −0,03% ou −0,4%), é empate com o chute ingênuo, ou seja, não há sinal e o modelo só paga a variância de estimar parâmetros. Muito negativo, é sobreajuste: o modelo copiou ruído do treino. Uma referência: prever com o valor de um minuto sorteado ao acaso dá MSE de cerca de 2 vezes a variância, ou R² de cerca de −100%.
 - **Aqui:** no [cap. 2](notebooks/ch02_statistical_learning.ipynb), a direção tem R² de 0,00% a −0,16% com 1 feature (empate) e de −87% a −98% com o KNN de K=1 (sobreajuste).
 
-### Taxa de erro e chute ingênuo (*baseline*)
+### Taxa de erro (*error rate*) e chute ingênuo (*baseline*)
 Na classificação, a **taxa de erro** é a fração de previsões erradas. O **chute ingênuo** é prever sempre a mesma classe, normalmente a mais comum no treino. Um classificador só tem valor se errar menos que isso.
 - **Aqui:** no [cap. 2](notebooks/ch02_statistical_learning.ipynb), a referência é o chute constante que erra menos no teste, a mais exigente possível. Com classes empatadas no treino (corte na mediana), a regra da classe mais comum vira um desempate arbitrário: no WDO, apontaria "sempre calmo", que erraria 50,4%, contra 49,6% de "sempre agitado".
 
-### Classificador de Bayes e erro de Bayes
+### Classificador de Bayes e erro de Bayes (*Bayes classifier*, *Bayes error rate*)
 O classificador de Bayes escolhe, para cada x, a classe mais provável, P(Y | X = x). Ele tem o menor erro possível, o **erro de Bayes**, que é o erro irredutível da classificação. Na prática, P(Y | X) é desconhecida, então ele serve de referência teórica. O KNN tenta aproximá-lo.
 - **Fronteira de decisão de Bayes:** o conjunto de pontos x em que duas classes empatam em probabilidade (com duas classes, onde P = 0,5). De um lado da fronteira o classificador escolhe uma classe; do outro, a outra.
 - **Aqui:** na seção 4.2, uma simulação em que P(Y | X) é conhecida. A fronteira é `abs_ret` ≈ 3,25 bps, o erro de Bayes é 41,8%, e o melhor KNN chega a 42,6%.
 
-### Probabilidade estimada e calibração
+### Probabilidade estimada e calibração (*calibration*)
 Além da classe, um classificador pode dar a probabilidade de cada classe (no KNN, a fração de vizinhos de cada classe). Uma probabilidade é **calibrada** quando, entre os casos com p̂ ≈ 0,7, cerca de 70% são de fato daquela classe. Um modelo pode **ordenar** bem os casos (os de p̂ alto são mais arriscados que os de p̂ baixo) e mesmo assim errar o **nível** das probabilidades.
 - **Por que importa:** decisões de risco e de tamanho de posição usam a probabilidade, não só a classe.
 - **Aqui:** na seção 4.1, o KNN ordena bem os minutos por chance de agitação, mas o nível depende do regime: com 22 pregões, num teste mais calmo que o treino, ele superestimava a chance; com 27, num teste mais agitado, subestimava um pouco; com 32, num teste de agitação parecida com a do treino, o nível bate no WDO.
@@ -263,47 +263,47 @@ Além da classe, um classificador pode dar a probabilidade de cada classe (no KN
 
 ## Regressão linear (ISLP cap. 3)
 
-### Erro-padrão residual (RSE)
+### Erro-padrão residual (*residual standard error*, RSE)
 O desvio-padrão do erro da regressão: quanto o Y real se afasta, tipicamente, da reta ajustada, na unidade de Y.
 - **Aqui:** 2,6 bps (WDO) e 4,1 bps (WIN) na regressão do \|retorno\| seguinte sobre o atual, do tamanho do próprio \|retorno\| típico ([notebook do cap. 3](notebooks/ch03_linear_regression.ipynb), seção 1).
 
-### Intervalo de confiança
+### Intervalo de confiança (*confidence interval*)
 A faixa que, com 95% de confiança, contém o valor verdadeiro de um coeficiente: aproximadamente o coeficiente ± 2 erros-padrão. Se o intervalo não inclui zero, o coeficiente é significativo a 5%.
 - **Aqui:** com erros HAC, o efeito do \|retorno\| atual no WDO fica entre 0,26 e 0,34 bp por bp.
 
-### Intervalo de confiança × intervalo de previsão
+### Intervalo de confiança × intervalo de previsão (*confidence* × *prediction interval*)
 O intervalo de **confiança** de uma previsão diz onde está a *média* de Y para aquele x. O intervalo de **previsão** diz onde deve cair *um* Y individual, e por isso inclui o erro irredutível e é muito mais largo.
 - **Aqui:** num minuto de 5 bps no WDO, a média do seguinte está entre 3,1 e 3,4 bps, mas o intervalo de previsão vai de −1,9 a 8,3 bps. O valor negativo, impossível para um \|retorno\|, mostra que a premissa de erros normais não vale para estes dados.
 
-### Teste F
+### Teste F (*F-test*)
 Testa várias hipóteses ao mesmo tempo. A versão **global** pergunta se *todos* os coeficientes são zero, ou seja, se o modelo não explica nada. A versão **de grupo** pergunta se um subconjunto de features, junto, não acrescenta nada. O teste t olha um coeficiente de cada vez; o F olha o conjunto.
 - **Aqui:** as quatro features de direção, juntas, quase não explicam a intensidade (p-valor de 0,18 no WDO e 0,054 no WIN); as defasagens de \|retorno\|, juntas, explicam (p-valor ≈ 0).
 
-### Confusão (regressão simples × múltipla)
+### Confusão (*confounding*; regressão simples × múltipla)
 Uma feature pode parecer importante sozinha só porque é correlacionada com outra que de fato explica Y. Na regressão múltipla, que mantém as outras fixas, o efeito dela some. É o exemplo do jornal no livro.
 - **Aqui:** no WIN, o volume tem coeficiente +1,19 sozinho e −0,15 (não significativo) quando entram o \|retorno\| e o horário.
 
-### Variável qualitativa e *dummy*
+### Variável qualitativa (*qualitative predictor*) e *dummy*
 Uma variável de categorias (como a faixa de horário) entra na regressão como várias *dummies* (0 ou 1), uma por categoria, menos uma: a **categoria de referência**. Cada coeficiente é a diferença em relação a ela.
 - **Aqui:** faixas de horário com a primeira meia hora como referência, e uma dummy para 26/10, que vale +2,1 bps (WDO) e +4,9 bps (WIN) de agitação.
 
-### Interação (sinergia) e princípio hierárquico
+### Interação (sinergia; *interaction*) e princípio hierárquico (*hierarchical principle*)
 Um termo X1 × X2 permite que o efeito de X1 dependa do valor de X2. Pelo **princípio hierárquico**, se a interação entra, os efeitos principais (X1 e X2 sozinhos) também entram, mesmo que não sejam significativos.
 - **Aqui:** \|retorno\| × volume tem sinais opostos: positivo no WDO e negativo no WIN. Nos dois, é significativo no treino e piora a previsão fora da amostra.
 
-### Centralização
+### Centralização (*centering*)
 Subtrair a média de uma variável antes de usá-la numa interação ou num polinômio. Não muda o ajuste nem as previsões, só a leitura dos coeficientes: com X2 centralizado, o coeficiente de X1 passa a ser o efeito de X1 no valor médio de X2, em vez de no X2 = 0, que pode nem existir.
 - **Aqui:** `log_vol_c`. Sem centralizar, o coeficiente de `abs_ret` nos modelos com interação seria o efeito num minuto com volume de 1 contrato.
 
-### Heterocedasticidade e teste de Breusch-Pagan
+### Heterocedasticidade (*heteroscedasticity*) e teste de Breusch-Pagan
 Heterocedasticidade é a variância do erro mudar com o nível de X ou do valor ajustado; no gráfico de resíduos, aparece como um funil. O teste de **Breusch-Pagan** verifica isso formalmente. Ela não enviesa os coeficientes, mas deixa o erro-padrão comum errado.
 - **Aqui:** forte nos dois ativos (p-valor ≈ 0). É o principal motivo de o erro-padrão HAC sair mais que o dobro do comum.
 
-### Estatística de Durbin-Watson
+### Estatística de Durbin-Watson (*Durbin-Watson statistic*)
 Mede a autocorrelação de primeira ordem dos resíduos: 2 indica erros independentes, abaixo de 2 autocorrelação positiva e acima de 2 negativa.
 - **Aqui:** 2,0 nos dois ativos. A autocorrelação dos erros é desprezível.
 
-### Resíduo estudentizado (outliers)
+### Resíduo estudentizado (*studentized residual*; outliers)
 O resíduo dividido pelo seu próprio erro-padrão. Com erros normais, só 0,27% passariam de 3 em valor absoluto; muito mais do que isso indica caudas gordas ou outliers.
 - **Aqui:** 1,5% nos dois ativos, de 5 a 6 vezes o esperado numa normal.
 
@@ -311,11 +311,11 @@ O resíduo dividido pelo seu próprio erro-padrão. Com erros normais, só 0,27%
 O quanto os valores de X de uma observação são incomuns em relação aos outros. Observações de alavancagem alta podem, sozinhas, puxar a reta. A média é (p + 1)/n.
 - **Aqui:** 2,6% (WDO) e 3,0% (WIN) dos minutos têm mais de 3 vezes a alavancagem média.
 
-### Distância de Cook (influência)
+### Distância de Cook (*Cook's distance*; influência)
 Combina resíduo e alavancagem e mede quanto os coeficientes mudam se a observação for retirada.
 - **Aqui:** a maioria dos minutos mais influentes é de 26/10 (56% no WDO e 75% no WIN; no WDO, outros 15% são de 19/11). Sem o 1% mais influente, o coeficiente linear do \|retorno\| no WIN cai de 0,063 para 0,011.
 
-### Colinearidade e VIF
+### Colinearidade (*collinearity*) e VIF
 Colinearidade é quando features são tão correlacionadas que o modelo não consegue separar o efeito de cada uma, e os erros-padrão explodem. O **VIF** (*variance inflation factor*) diz quantas vezes a variância de um coeficiente aumenta por causa disso; o livro considera problemático acima de 5 a 10.
 - **Aqui:** o VIF fica entre 1,0 e 1,8 nas 9 features. Não há colinearidade séria; a mudança do coeficiente do volume no WIN é confusão.
 
@@ -323,61 +323,61 @@ Colinearidade é quando features são tão correlacionadas que o modelo não con
 
 ## Classificação (ISLP cap. 4)
 
-### Modelo de probabilidade linear
+### Modelo de probabilidade linear (*linear probability model*)
 Regressão linear com Y codificado como 0 ou 1. A previsão estima P(Y = 1 | X), mas pode sair abaixo de 0 ou acima de 1. Com três ou mais classes, codificá-las como números impõe uma ordem e um espaçamento arbitrários.
 - **Aqui:** 13% a 14% das previsões para `extremo` ficam abaixo de zero; com três classes, trocar a ordem da codificação muda a previsão de todos os minutos.
 
-### Regressão logística
+### Regressão logística (*logistic regression*)
 Modela a probabilidade de uma classe com uma curva em S, sempre entre 0 e 1: $p(X) = e^{\beta_0 + \beta_1 X} / (1 + e^{\beta_0 + \beta_1 X})$. Equivale a dizer que o log da chance é linear em X.
 - **Aqui:** a chance de o próximo minuto ser agitado cresce com o \|retorno\| atual; a curva acompanha os dados até o percentil 99.
 
-### Chance (*odds*), log da chance (*logit*) e razão de chances
+### Chance (*odds*), log da chance (*logit*) e razão de chances (*odds ratio*)
 A **chance** é $p/(1-p)$: chance 1 é 50%, chance 3 é 75%. O **log da chance** (*log-odds* ou *logit*) vai de −∞ a +∞. Na logística, cada unidade a mais de X **multiplica a chance** por $e^{\beta}$, a **razão de chances**. O efeito sobre a probabilidade não é constante: depende de onde se está na curva.
 - **Aqui:** cada bp de \|retorno\| atual multiplica a chance de agitação por 1,17 (WDO) e 1,11 (WIN).
 
-### Máxima verossimilhança
+### Máxima verossimilhança (*maximum likelihood*)
 Escolhe os parâmetros que tornam os dados observados mais prováveis. Na logística, não há fórmula fechada: o computador procura o máximo da log-verossimilhança, que é uma função côncava (um único pico). Na regressão linear com erros normais, coincide com os mínimos quadrados.
 
-### Teste de razão de verossimilhança
+### Teste de razão de verossimilhança (*likelihood ratio test*)
 Compara a log-verossimilhança $\ell$ de dois modelos encaixados: $2(\ell_\text{maior} - \ell_\text{menor})$ segue uma qui-quadrado com tantos graus de liberdade quantos parâmetros a mais. É o análogo do teste F para modelos estimados por máxima verossimilhança.
 
-### Teste de Wald
+### Teste de Wald (*Wald test*)
 Testa se um ou vários coeficientes são zero usando as estimativas e sua matriz de covariância. Ao contrário do teste de razão de verossimilhança, aceita erros-padrão robustos (HAC).
 - **Aqui:** o teste de "sobe × cai" do cap. 4 é um teste de Wald com erros HAC.
 
-### Amostragem caso-controle
+### Amostragem caso-controle (*case-control sampling*)
 Em eventos raros, usar todos os casos e só uma amostra dos controles. Se o modelo logístico estiver certo, os coeficientes das features continuam corretos, e só o intercepto fica deslocado, por $\log\frac{\pi}{1-\pi} - \log\frac{\tilde\pi}{1-\tilde\pi}$ ($\pi$: fração de casos na população; $\tilde\pi$: na amostra). Os ganhos de precisão diminuem a cada controle a mais por caso.
 - **Aqui:** no WIN, com 1 controle por caso e o intercepto corrigido, o modelo prevê 5,7% de extremos, contra 5,0% reais; o erro-padrão é ~2 vezes o de todos os minutos, e com 10 controles por caso fica 11% acima. Mas o modelo não está certo: o log da chance não é linear nas defasagens do \|retorno\|, e os coeficientes delas ficam 49% a 64% maiores na amostra caso-controle, em 48 ou 50 de 50 sorteios ([cap. 4](notebooks/ch04_classification.ipynb), seção 3.1).
 
-### Logística multinomial e softmax
+### Logística multinomial (*multinomial logistic regression*) e softmax
 Extensão da logística para K classes. Na versão com **classe de referência**, cada outra classe tem uma equação para o log da chance contra a referência. Na versão **softmax**, cada classe tem seus coeficientes, sem referência. As duas dão as mesmas probabilidades; só os coeficientes mudam.
 - **Aqui:** trocar a referência de `parado` para `cai` não muda nenhuma probabilidade prevista.
 
-### Modelo generativo e teorema de Bayes
+### Modelo generativo e teorema de Bayes (*generative model*, *Bayes' theorem*)
 Em vez de modelar P(Y | X) diretamente, modela como X se distribui dentro de cada classe, $f_k(x)$, e a fração de cada classe, $\pi_k$ (a probabilidade *a priori*). O teorema de Bayes junta as duas partes: $P(Y=k \mid X=x) = \pi_k f_k(x) / \sum_l \pi_l f_l(x)$. LDA, QDA e naive Bayes são modelos generativos.
 
-### Análise discriminante linear (LDA)
+### Análise discriminante linear (*linear discriminant analysis*, LDA)
 Modelo generativo que supõe X normal (multivariada) em cada classe, com médias diferentes e a **mesma** matriz de covariância. A fronteira entre classes é linear. Com duas classes e uma feature, a fronteira é $(\mu_0+\mu_1)/2 + \frac{\sigma^2}{\mu_1-\mu_0}\log\frac{\pi_0}{\pi_1}$; com classes do mesmo tamanho, é a média de X.
 - **Aqui:** apesar de o \|retorno\| ser muito assimétrico, o LDA dá quase o mesmo log da chance que a logística (correlação de 0,996 nos dois ativos, no teste).
 
-### Discriminante de Fisher
+### Discriminante de Fisher (*Fisher's discriminant*)
 Com K classes, o LDA encontra K − 1 direções que melhor separam as médias das classes em relação à variação dentro delas. Projetar os dados nessas direções dá um gráfico em que classes separáveis aparecem como nuvens distintas.
 - **Aqui:** para a direção do próximo minuto, as três nuvens se sobrepõem por inteiro.
 
-### Análise discriminante quadrática (QDA)
+### Análise discriminante quadrática (*quadratic discriminant analysis*, QDA)
 Como o LDA, mas com uma matriz de covariância por classe. A fronteira vira quadrática. É mais flexível e tem muito mais parâmetros (com 9 features, 45 variâncias e covariâncias por classe), então precisa de mais dados.
 
 ### Naive Bayes
 Modelo generativo que supõe as features **independentes dentro de cada classe**: $f_k(x)$ vira o produto das distribuições de cada feature, que podem ser normais ou estimadas sem forma imposta (por exemplo, por histograma). A hipótese raramente é verdadeira, mas reduz muito a variância.
 - **Aqui:** a hipótese é falsa (correlações de 0,21 a 0,48 dentro das classes), e mesmo assim o naive Bayes é o melhor método com poucos dados de treino. Com milhares de minutos, o viés aparece, e ele fica de 2,0 a 4,4 pontos atrás do LDA.
 
-### Matriz de confusão
+### Matriz de confusão (*confusion matrix*)
 Tabela que cruza a classe real com a prevista. Separa os dois tipos de erro: **falso positivo** (marcar como positivo o que não era) e **falso negativo** (deixar passar um positivo).
 
-### Sensibilidade, especificidade e precisão
+### Sensibilidade, especificidade e precisão (*sensitivity*, *specificity*, *precision*)
 **Sensibilidade:** fração dos positivos reais que o modelo marcou. **Especificidade:** fração dos negativos reais que ele deixou de marcar. **Precisão:** fração dos marcados que eram positivos. A taxa de falsos positivos é 1 − especificidade.
 
-### Limiar de decisão
+### Limiar de decisão (*decision threshold*)
 A probabilidade a partir da qual o modelo marca "positivo". Com 0,5, minimiza o erro total; em eventos raros, isso costuma deixar passar quase todos os positivos. Baixar o limiar troca falsos negativos por falsos positivos; o limiar certo depende do custo de cada erro.
 - **Aqui:** com 0,5, o modelo identifica 3% dos minutos extremos do WDO; com 0,10, 43%, ao custo de marcar 18% dos minutos.
 
@@ -385,30 +385,30 @@ A probabilidade a partir da qual o modelo marca "positivo". Com 0,5, minimiza o 
 A **curva ROC** mostra a sensibilidade contra a taxa de falsos positivos para todos os limiares. A **AUC** é a área sob ela: 0,5 é um chute, 1 é separação perfeita. Também é a probabilidade de um positivo sorteado receber probabilidade maior que um negativo sorteado. Não depende do limiar nem do nível das probabilidades, só da ordem.
 - **Aqui:** na logística, AUC de 0,74 a 0,76 para `extremo` e de 0,655 a 0,663 para `agitado`.
 
-### Separação perfeita
+### Separação perfeita (*perfect separation*)
 Quando uma feature separa as classes sem erro, a verossimilhança da logística cresce sem limite com o coeficiente: não existe máximo, e as estimativas e os erros-padrão explodem. O LDA não tem esse problema, mas depende da hipótese de normalidade para pôr a fronteira no lugar certo.
 - **Aqui:** num alvo separado de propósito, o coeficiente da logística vai a 3.476 (erro-padrão de 2.497), e a fronteira do LDA, puxada pela assimetria, erra 15% no treino.
 
-### Modelo linear generalizado (GLM) e função de ligação
+### Modelo linear generalizado (*generalized linear model*, GLM) e função de ligação (*link function*)
 Família que inclui as regressões linear, logística e de Poisson: Y vem de uma distribuição conhecida (normal, Bernoulli, Poisson), e uma função da média de Y, a **função de ligação** (identidade, logit, log), é linear nas features. A estimação é por máxima verossimilhança.
 
-### Regressão de Poisson
+### Regressão de Poisson (*Poisson regression*)
 GLM para contagens: Y segue uma Poisson com média $\lambda(X)$, e $\log\lambda(X)$ é linear em X. As previsões são sempre positivas, e cada unidade a mais de uma feature multiplica a média por $e^{\beta}$. A Poisson supõe variância igual à média.
 - **Aqui:** o número de negócios do próximo minuto, com elasticidade de ~0,5 em relação ao número de negócios do minuto atual.
 
-### Sobredispersão
+### Sobredispersão (*overdispersion*)
 Quando a variância de uma contagem é maior que a média, contra o que a Poisson supõe. Os coeficientes continuam válidos, mas os erros-padrão da Poisson ficam pequenos demais, por um fator próximo da raiz da dispersão (qui-quadrado de Pearson / graus de liberdade). Corrige-se com erros-padrão robustos ou com a quase-Poisson.
 - **Aqui:** a variância do número de negócios é de 1.005 (WDO) a 5.661 (WIN) vezes a média, e os erros-padrão da Poisson são de 20 a 67 vezes menores que os HAC.
 
-### Mudança de prior × mudança de covariáveis
+### Mudança de prior × mudança de covariáveis (*prior shift* × *covariate shift*)
 Duas formas de o mundo do teste diferir do treino. Na **mudança de prior**, muda só a frequência das classes, e a distribuição das features dentro de cada classe fica igual; aí basta corrigir o intercepto da logística: $\text{logit}\,\tilde p = \text{logit}\,p + \log\frac{\pi_\text{novo}}{1-\pi_\text{novo}} - \log\frac{\pi_\text{treino}}{1-\pi_\text{treino}}$ (a mesma fórmula do caso-controle). Na **mudança de covariáveis**, mudam as features, e $P(Y \mid X)$ fica igual; aí o modelo acompanha sozinho, e corrigir o intercepto conta o efeito duas vezes.
 - **Aqui:** no [cap. 4](notebooks/ch04_classification.ipynb) (seção 12), o teste teve quase o dobro de minutos extremos no WDO, e a logística já subiu a probabilidade média de 5,0% para 6,5%, porque os \|retornos\| do teste eram maiores; a correção pela frequência dos 5 pregões anteriores piorou o log-loss de `agitado` nos dois ativos. Dia a dia (walk-forward), corrigir pela frequência do pregão anterior fez a logística do WDO passar de +0,6 para +1,9 ponto sobre o melhor chute de cada dia.
 
-### Log-loss (entropia cruzada) e Brier
+### Log-loss (entropia cruzada; *cross-entropy*) e Brier
 Medidas de quão boas são as **probabilidades**, e não só as classes. **Log-loss:** $-\frac1n\sum[y\log p + (1-y)\log(1-p)]$; pune muito uma probabilidade confiante e errada. **Brier:** $\frac1n\sum(p-y)^2$, o erro quadrático da probabilidade. Nos dois, menor é melhor.
 - **Aqui:** na seção 12 do cap. 4, a correção de intercepto melhora o log-loss de `extremo` no WDO (0,2918 para 0,2902) e piora o Brier (0,0810 para 0,0828): a conclusão pode depender da medida.
 
-### Inclinação de calibração
+### Inclinação de calibração (*calibration slope*)
 O coeficiente de uma logística de y sobre logit(p) num conjunto novo. Vale 1 quando as probabilidades têm a forma certa. Abaixo de 1, o modelo é confiante demais (probabilidades altas altas demais, baixas baixas demais); acima de 1, tímido demais. Uma correção só de intercepto não muda a inclinação.
 - **Aqui:** 0,71 para `extremo` no WDO e 0,86 no WIN. No WDO, o erro de calibração que sobra é de forma, não de nível.
 
@@ -416,11 +416,11 @@ O coeficiente de uma logística de y sobre logit(p) num conjunto novo. Vale 1 qu
 
 ## Reamostragem (ISLP cap. 5)
 
-### Abordagem do conjunto de validação
+### Abordagem do conjunto de validação (*validation set approach*)
 Dividir os dados em duas partes, ajustar o modelo numa e medir o erro na outra. É simples, mas a estimativa muda bastante de uma divisão para outra, e o modelo é ajustado com só parte dos dados.
 - **Aqui:** no [cap. 5](notebooks/ch05_resampling.ipynb) (seção 1), o R² de validação de um polinômio de grau 1 vai de 6,2% a 10,7% (WDO) entre 10 divisões por minuto e de 3,5% a 11,4% entre 10 divisões por pregão.
 
-### Validação cruzada k-fold
+### Validação cruzada k-fold (*k-fold cross-validation*)
 Dividir os dados em k grupos; cada grupo é validado uma vez, com o modelo ajustado nos outros k − 1, e a estimativa do erro junta as k validações. Usa todos os dados para ajustar e para validar. O livro recomenda k = 5 ou 10: k pequeno superestima o erro (cada ajuste usa menos dados); k grande custa mais.
 - **Aqui:** com k = 2, o erro estimado da regressão linear fica 5% a 7% acima do verdadeiro; com k = 10, a menos de 3% ([cap. 5](notebooks/ch05_resampling.ipynb), seção 4).
 
@@ -428,11 +428,11 @@ Dividir os dados em k grupos; cada grupo é validado uma vez, com o modelo ajust
 Validação cruzada com k = n: deixa uma observação de fora por vez. Em mínimos quadrados, não é preciso reajustar n vezes: o erro de deixar a observação i de fora é o resíduo comum dividido por $1 - h_i$, em que $h_i$ é a alavancagem.
 - **Aqui:** a fórmula coincide com 300 reajustes feitos na marra; mas, numa série encadeada, deixar um minuto de fora não imita um dia novo: o LOOCV escolheu um polinômio de grau 5, que explode quando um bloco de pregões fica de fora (R² de −14% no WDO e −15.571% no WIN no 5-fold por pregões).
 
-### Validação cruzada para séries temporais: blocos e embargo
+### Validação cruzada para séries temporais (*time-series cross-validation*): blocos e embargo (*blocking*, *embargo*)
 Sortear observações coloca no ajuste vizinhos no tempo das observações de validação, e o modelo é premiado por "lembrar" deles (**vazamento**). As alternativas: validar **blocos** de tempo contíguos (aqui, pregões inteiros); acrescentar um **embargo**, que tira do ajuste o período logo depois do bloco validado (López de Prado, 2018); ou usar o **walk-forward**, que nunca ajusta com o futuro.
 - **Aqui:** sortear minutos estima o R² do KNN 1,2 (WDO) e 3,2 pontos (WIN) acima dos blocos de pregões, e de 2,3 a 6,7 pontos acima do teste; os blocos ficam a 1,1 e 2,2 pontos do teste.
 
-### Seleção dentro do fold (o jeito errado e o certo)
+### Seleção dentro do fold (o jeito errado e o certo; *the wrong and right way to do cross-validation*)
 Toda escolha feita olhando os dados (quais features usar, qual K, qual grau) faz parte do modelo e precisa ser refeita dentro de cada fold, só com o pedaço de ajuste. Escolher antes e validar depois faz o modelo parecer melhor do que é, mesmo sem sinal nenhum.
 - **Aqui:** com 180 colunas de ruído puro e 3 pregões, escolher as 10 mais correlacionadas com o retorno seguinte antes da validação dá R² de +2,3% e +2,6%; escolhendo dentro de cada fold, −3,8% e −2,9%.
 
@@ -440,11 +440,11 @@ Toda escolha feita olhando os dados (quais features usar, qual K, qual grau) faz
 Estimar a incerteza de uma estatística refazendo-a em muitas amostras sorteadas **com reposição** dos próprios dados, do mesmo tamanho da original; o desvio-padrão das estimativas é o erro-padrão. Não exige fórmula. Sortear observações soltas supõe que elas sejam independentes. Sortear pares (x, y) numa regressão reproduz o erro-padrão robusto à heterocedasticidade.
 - **Aqui:** na inclinação do cap. 3, o bootstrap comum dá 0,0181, quase igual ao HC1 (0,0176) e o dobro do clássico (0,0086) ([cap. 5](notebooks/ch05_resampling.ipynb), seção 7.2).
 
-### Bootstrap estacionário
+### Bootstrap estacionário (*stationary bootstrap*)
 Variante do bootstrap por blocos em que o tamanho de cada bloco é sorteado (distribuição geométrica, com média L), o que deixa a estimativa menos sensível à escolha exata de L (Politis e Romano, 1994).
 - **Aqui:** com média de 30 minutos, dando a volta dentro do pregão; numa simulação GARCH, cobre 86% no nível de volatilidade, perto dos blocos fixos de 50 passos.
 
-### Intervalo de confiança bootstrap e cobertura
+### Intervalo de confiança bootstrap e cobertura (*bootstrap confidence interval*, *coverage*)
 Dois jeitos simples: **normal** (estimativa ± 1,96 × erro-padrão bootstrap) e **percentil** (do percentil 2,5% ao 97,5% das estimativas reamostradas), que não supõe simetria. A **cobertura** é a fração das vezes em que o intervalo contém o valor verdadeiro; um intervalo de 95% correto cobre ~95%.
 - **Aqui:** a curtose de 1 minuto do WIN tem intervalo percentil de 95% por pregões de 9,8 a 23,4, assimétrico em torno da estimativa de 18,9.
 
@@ -452,11 +452,11 @@ Dois jeitos simples: **normal** (estimativa ± 1,96 × erro-padrão bootstrap) e
 A chance de uma observação entrar numa amostra bootstrap é $1 - (1 - 1/n)^n \to 1 - 1/e \approx 0{,}632$. Por isso, ajustar um modelo numa amostra bootstrap e medir o erro nos dados originais é otimista: 63% deles foram vistos no ajuste. Medir só nas observações que ficaram de fora (*out-of-bag*) corrige boa parte.
 - **Aqui:** com K = 1, o KNN pareceria ter R² de +48% no bootstrap ingênuo, −39,5% no out-of-bag e −70% no teste.
 
-### Simulação de Monte Carlo
+### Simulação de Monte Carlo (*Monte Carlo simulation*)
 Gerar muitos conjuntos de dados artificiais de um modelo conhecido e aplicar o método a cada um. Como o valor verdadeiro é conhecido, dá para medir o viés e a cobertura do método, o que é impossível com os dados reais.
 - **Aqui:** 300 séries GARCH de 2.000 passos mostram que o bootstrap comum cobre 58% no nível de volatilidade, e os blocos de 200 passos, 89%.
 
-### Carteira de variância mínima
+### Carteira de variância mínima (*minimum variance portfolio*)
 Com dois ativos, a fração $\alpha = (\sigma_Y^2 - \sigma_{XY}) / (\sigma_X^2 + \sigma_Y^2 - 2\sigma_{XY})$ em X minimiza o risco $\text{Var}(\alpha X + (1-\alpha) Y)$. Com correlação negativa, a carteira tem risco bem menor que cada ativo.
 - **Aqui:** com WDO e WIN, $\alpha$ = 0,644 no treino (desvio-padrão de 1 minuto de 2,33 bps, contra 3,71 e 5,72), e 0,570 no teste.
 
@@ -464,46 +464,58 @@ Com dois ativos, a fração $\alpha = (\sigma_Y^2 - \sigma_{XY}) / (\sigma_X^2 +
 
 ## Seleção e regularização (ISLP cap. 6)
 
-### Seleção do melhor subconjunto
+### Seleção de subconjuntos (*subset selection*)
+A primeira das três famílias de métodos do cap. 6: escolher só algumas das p features e ajustar mínimos quadrados com elas. Inclui a seleção do melhor subconjunto, que compara todos os modelos possíveis, e a seleção passo a passo, que acrescenta ou tira uma feature por vez. O tamanho do modelo é escolhido por Cp, AIC, BIC, R² ajustado ou validação cruzada.
+- **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb) (seções 1 e 2), com 12 e com 45 candidatas.
+
+### Seleção do melhor subconjunto (*best subset selection*)
 Para cada tamanho k, ajusta todos os modelos de mínimos quadrados com k das p features e fica com o de menor RSS; depois, escolhe o tamanho por um critério que estime o erro de teste. Com p features, são $2^p$ modelos: viável com 12 (4.096), impossível com 45 (~35 trilhões). Os melhores modelos de tamanhos vizinhos não precisam ter as mesmas features.
 - **Aqui:** com 12 candidatas e o alvo de intensidade, o melhor modelo de 1 feature usa `media_30`, e o de 2, `media_30` e `amplitude`, nos dois ativos ([cap. 6](notebooks/ch06_model_selection.ipynb), seção 1).
 
-### Seleção passo a passo (*stepwise*): para a frente e para trás
+### Seleção passo a passo (*stepwise selection*): para a frente e para trás (*forward*, *backward*)
 **Para a frente:** começa sem features e acrescenta, a cada passo, a que mais reduz o RSS. **Para trás:** começa com todas e tira, a cada passo, a que menos aumenta o RSS (exige mais observações que features). Avaliam cerca de $p^2/2$ modelos em vez de $2^p$, mas não garantem o melhor subconjunto: uma feature que entrou cedo nunca sai.
 - **Aqui:** com 45 candidatas, as duas chegam quase aos mesmos modelos; quando os conjuntos diferem, o RSS fica a menos de 0,6% um do outro.
 
-### Cp, AIC, BIC e R² ajustado
+### Cp, AIC, BIC e R² ajustado (*adjusted R²*)
 Ajustam o erro de treino pelo tamanho do modelo, para comparar modelos com números diferentes de features sem um conjunto de validação. Com d features e $\hat\sigma^2$ estimado no modelo completo: $C_p = (RSS + 2d\hat\sigma^2)/n$; o AIC é proporcional ao Cp na regressão linear; $BIC = (RSS + \log(n)\, d\,\hat\sigma^2)/n$, que penaliza mais quando n > 7; R² ajustado $= 1 - \frac{RSS/(n-d-1)}{TSS/(n-1)}$. Supõem erros independentes e de variância constante.
 - **Limitação:** a penalidade vale para um modelo escolhido de antemão. Quando o modelo é o melhor de uma busca (como na seleção passo a passo), a feature que entra é a melhor entre muitas inúteis, e o ganho dela por acaso é maior do que o critério cobra.
 - **Aqui:** na direção do próximo minuto, sem sinal, Cp e R² ajustado escolhem de 18 a 27 features, com R² no teste de −0,68% a −2,64%; o BIC escolhe 2 e 6 ([cap. 6](notebooks/ch06_model_selection.ipynb), seção 2).
 
-### Regra de um erro-padrão
+### Regra de um erro-padrão (*one-standard-error rule*)
 Entre os modelos cujo erro de validação cruzada fica a até um erro-padrão do melhor, escolher o mais simples. O erro-padrão é o desvio-padrão do erro entre os folds dividido por √k.
 - **Aqui:** com blocos de pregões, o erro-padrão entre folds é grande, e a regra escolhe modelos de 1 a 6 features, que perdem até 2,6 pontos de R² no teste do WDO.
 
-### Ridge
+### Regularização ou encolhimento (*shrinkage*, *regularization*)
+A segunda família de métodos do cap. 6: usar todas as features, mas acrescentar ao erro de ajuste uma penalidade pelo tamanho dos coeficientes, que os encolhe em direção a zero. O encolhimento aumenta um pouco o viés e reduz a variância das estimativas; compensa quando há muitas features para poucas observações ou features muito correlacionadas. O ridge e o lasso são os dois exemplos do livro; o tamanho da penalidade é o parâmetro de ajuste λ.
+- **Aqui:** com 12 mil minutos e 45 features, encolher ganha pouco de mínimos quadrados na intensidade; com 2 pregões de treino, evita o colapso de mínimos quadrados, e, na direção, deixa os coeficientes perto de zero ([cap. 6](notebooks/ch06_model_selection.ipynb), seções 3, 4 e 6).
+
+### Ridge (*ridge regression*)
 Mínimos quadrados com uma penalidade na soma dos coeficientes ao quadrado (norma ℓ2): minimiza $RSS + \lambda \sum_j \beta_j^2$. Encolhe todos os coeficientes em direção a zero, sem zerar nenhum; quanto maior o λ, menos variância e mais viés. Com features correlacionadas, divide o efeito entre elas. Exige features padronizadas, porque a penalidade soma coeficientes de unidades diferentes.
 - **Aqui:** com 12 mil minutos e 45 features, o ridge ganha pouco de mínimos quadrados na intensidade (19,3% contra 19,1% de R² no teste no WDO); na direção, praticamente zera os coeficientes.
 
-### Lasso
+### Lasso (*least absolute shrinkage and selection operator*)
 Mínimos quadrados com uma penalidade na soma dos valores absolutos dos coeficientes (norma ℓ1): minimiza $RSS + \lambda \sum_j |\beta_j|$. A penalidade ℓ1 zera coeficientes, então o lasso também seleciona features e dá um modelo **esparso**. Com features muito correlacionadas, tende a ficar com uma e zerar as outras, e qual fica pode mudar com a amostra.
 - **Aqui:** na intensidade, com λ escolhido por blocos de pregões, fica com 18 features (WDO) e 12 (WIN), lideradas por `amplitude` e `media_30`; só as de maior peso entram em todos os folds. Na direção, fica sem features.
 
-### Parâmetro de ajuste (λ)
+### Parâmetro de ajuste (*tuning parameter*, λ)
 O número que controla o tamanho da penalidade no ridge e no lasso: λ = 0 é mínimos quadrados; λ grande leva todos os coeficientes a zero (prever a média). É escolhido por validação cruzada.
 
-### Interpretação bayesiana do ridge e do lasso
+### Interpretação bayesiana do ridge e do lasso (*Bayesian interpretation*)
 O ridge é a estimativa mais provável dos coeficientes quando, antes de ver os dados, cada um tem distribuição normal em torno de zero; o lasso, quando tem distribuição de Laplace, com pico em zero, o que explica por que ele zera coeficientes.
 
-### Regressão em componentes principais (PCR)
+### Redução de dimensão (*dimension reduction*)
+A terceira família de métodos do cap. 6: trocar as p features por M < p combinações lineares delas e fazer mínimos quadrados de y nessas combinações. A regressão em componentes principais (PCR) escolhe as combinações sem olhar para y; os mínimos quadrados parciais (PLS), olhando.
+- **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb) (seção 5), as 45 features se resumem em poucas direções, e a 1ª, o nível de agitação, já prevê quase tanto quanto todas.
+
+### Regressão em componentes principais (*principal components regression*, PCR)
 Resume as p features padronizadas em M combinações lineares, as **componentes principais** (as direções em que X mais varia), e faz mínimos quadrados de y nelas. As componentes são escolhidas sem olhar para y; com M = p, é a regressão linear comum.
 - **Aqui:** a 1ª componente das 45 candidatas é o nível de agitação, e a 2ª, o movimento com sinal. Só com a 1ª, a PCR já tem R² no teste de 19,2% (WDO) e 14,0% (WIN) na intensidade.
 
-### Mínimos quadrados parciais (PLS)
+### Mínimos quadrados parciais (*partial least squares*, PLS)
 Como o PCR, regressa y em M combinações das features, mas escolhe cada direção pela relação com o que sobra de y, e não só pela variância de X: é a versão supervisionada.
 - **Aqui:** chega ao mesmo R² no teste que a PCR com 2 a 6 componentes.
 
-### Alta dimensão (p ≥ n)
+### Alta dimensão (*high-dimensional data*, p ≥ n)
 Quando o número de features chega perto do número de observações, mínimos quadrados ajusta o treino perfeitamente e prevê mal; com p > n, nem tem solução única. Cp, AIC, BIC e R² ajustado deixam de funcionar, porque $\hat\sigma^2$ vai a zero. Ridge e lasso continuam funcionando, mas cada feature inútil a mais piora um pouco a previsão.
 - **Aqui:** com 3 pregões (~1.700 minutos) e colunas de ruído, mínimos quadrados chega a 99,95% de R² no treino e −3.478% no teste (WDO); o lasso, com 4.045 features, deixa entrar no máximo 5 colunas de ruído ([cap. 6](notebooks/ch06_model_selection.ipynb), seção 7).
 
@@ -511,15 +523,15 @@ Quando o número de features chega perto do número de observações, mínimos q
 
 ## Validação de modelos
 
-### Retorno futuro (alvo) e viés de *look-ahead*
+### Retorno futuro (alvo; *forward return*) e viés de *look-ahead* (*look-ahead bias*)
 O alvo de um modelo de previsão é o que acontece **depois** (ex.: `fwd_ret_1`, o retorno do próximo minuto). *Look-ahead* é usar, sem querer, informação que ainda não estaria disponível no momento da decisão. Isso produz resultados ótimos e falsos.
 - **Aqui:** `front_month()` escolhe o vencimento pelo volume do dia inteiro, o que às 9h não seria conhecido. É aceitável para estudar barras, porque a troca é nítida, mas não para simular uma estratégia. O mesmo cuidado vale para a padronização e para o limiar "agitado" do cap. 2, que são calculados só com o treino.
 
-### Mudança de regime (não estacionariedade)
+### Mudança de regime (*regime change*; não estacionariedade, *non-stationarity*)
 O comportamento do mercado muda ao longo do tempo (volatilidade, volume, correlações). Um modelo treinado num período pode encontrar outro "mundo" no teste.
 - **Aqui:** o treino dos caps. 2 a 4 inclui 26/10. Com 22 pregões, o teste (11/11 a 19/11) foi mais calmo: só 39–41% dos minutos ficaram acima da mediana de |retorno| do treino. Com 27, o teste (17/11 a 27/11) foi mais agitado: 55% (WDO) e 52% (WIN). Com 32, o teste (23/11 a 04/12) teve agitação parecida com a do treino (50% e 52%), mas quase o dobro de minutos extremos no WDO (9,4%, contra 5% no treino).
 
-### QLIKE e funções de perda robustas
+### QLIKE e funções de perda robustas (*robust loss functions*)
 Em previsão de volatilidade, o alvo observado (um retorno ao quadrado, uma volatilidade realizada) é só uma medida ruidosa da volatilidade verdadeira. Patton (2011) mostra que, nessa situação, só algumas funções de perda ordenam as previsões corretamente: o erro quadrático na escala da **variância** e a **QLIKE**, $L = \log f + \hat\sigma^2/f$, com f a previsão da variância e $\hat\sigma^2$ a variância realizada. O erro quadrático na escala da volatilidade, que é o do R² deste estudo, não tem essa garantia. A QLIKE mede o erro relativo, então um período calmo pesa tanto quanto um agitado, e pune mais prever volatilidade baixa demais do que alta demais.
 - **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb) (seção 11), o HAR da amplitude ganha do HAR em QLIKE em todos os horizontes; com 30 minutos no WIN, os modelos com 45 features ganham do HAR em R² e perdem em QLIKE.
 
@@ -527,10 +539,10 @@ Em previsão de volatilidade, o alvo observado (um retorno ao quadrado, uma vola
 Treinar com o passado e testar no período seguinte, avançando a janela no tempo. É a forma correta de validar em séries temporais. O k-fold aleatório mistura passado e futuro e vaza informação (cap. 5 do ISLP). Com **janela expansiva**, o treino acumula todo o passado; com **janela móvel**, só os últimos períodos.
 - **Aqui:** no [cap. 4](notebooks/ch04_classification.ipynb) (seção 13.2), janela expansiva por pregão: treina até o dia d − 1 e testa no dia d, de 03/11 a 04/12 (23 dias). A logística do WIN ganha do melhor chute de cada dia em 20 dos 23. No [cap. 5](notebooks/ch05_resampling.ipynb) (seção 3), o walk-forward escolheu um K do KNN pior no teste que os blocos de pregões: nunca usar o futuro não garante que o período validado se pareça com o de uso.
 
-### Comparação pareada e teste de McNemar
+### Comparação pareada (*paired comparison*) e teste de McNemar
 Para comparar dois modelos no mesmo conjunto de teste, olha-se a diferença de erro **caso a caso**. Os casos em que os dois acertam ou os dois erram não dizem quem é melhor; só contam os casos em que um acerta e o outro erra. O **teste de McNemar** formaliza isso para observações independentes. Com modelos parecidos, o erro-padrão pareado é muito menor que o de comparar duas taxas soltas.
 - **Aqui:** na seção 13.1 do cap. 4, o erro-padrão da diferença entre logística e LDA cai de 0,92 ponto (sem parear) para 0,19 (WDO) e 0,17 (WIN) (pareado).
 
-### Bootstrap por blocos
+### Bootstrap por blocos (*block bootstrap*)
 Com dados dependentes no tempo, sortear observações soltas no [bootstrap](#bootstrap) quebra a dependência e subestima a incerteza. O bootstrap **por blocos** sorteia blocos de observações consecutivas: **blocos móveis** de L períodos (Künsch, 1989) ou blocos naturais, como pregões inteiros. O bloco precisa ser longo o bastante para conter a dependência. O número efetivo de observações independentes fica menor que o número de linhas.
 - **Aqui:** no cap. 4, o erro-padrão do ganho da logística sobre o chute constante é 3,2 (WDO) e 2,7 pontos (WIN) sorteando pregões, contra 0,9 pela fórmula que supõe minutos independentes. No [cap. 5](notebooks/ch05_resampling.ipynb) (seção 7.2), em estatísticas de volatilidade o erro-padrão cresce com o bloco até o pregão inteiro: por pregões, 2,6 vezes o HAC na inclinação do cap. 3 e 8 vezes o bootstrap comum no \|retorno\| médio do WIN.
