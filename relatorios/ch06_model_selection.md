@@ -7,7 +7,7 @@
 ## Perguntas respondidas
 
 **1. Com dezenas de features candidatas, dá para prever a intensidade do próximo minuto melhor que o HAR do cap. 4?**
-Sim. Com 45 candidatas, todos os métodos do capítulo, de mínimos quadrados ao lasso, têm R² no teste de 19,0% a 19,3% (WDO) e de 15,3% a 16,2% (WIN), contra 17,8% e 12,9% do HAR. Sorteando pregões do teste, as diferenças ficam de 2,4 a 7,1 erros-padrão. O ganho vem das features novas, principalmente da amplitude do minuto e da agitação recente do outro ativo, e não do método: mínimos quadrados com as 45 já leva quase todo ele ([A1](#a1-as-candidatas-e-as-referências) e [A8](#a8-comparação-final)).
+Sim. Com 45 candidatas, todos os métodos do capítulo, de mínimos quadrados ao lasso, têm R² no teste de 19,0% a 19,3% (WDO) e de 15,3% a 16,2% (WIN), contra 17,8% e 12,9% do HAR. Sorteando pregões do teste, as diferenças ficam de 2,4 a 7,1 erros-padrão. O ganho vem das features novas, e não do método. Um modelo com só 3 features, o **HAR da amplitude** (a amplitude do minuto e as médias dela de 5 e 30 minutos), chega ao mesmo resultado (19,4% e 16,4%) e ganha do HAR em 22 dos 23 pregões de um teste dia a dia, nos dois ativos. Para a volatilidade dos próximos 5 a 30 minutos, a previsão fica bem melhor (R² de até 62%), e a vantagem do HAR da amplitude se mantém também pela QLIKE, a medida de erro da área ([A1](#a1-as-candidatas-e-as-referências), [A8](#a8-comparação-final), [A9](#a9-a-amplitude-um-modelo-enxuto-e-o-teste-do-tick), [A10](#a10-o-ganho-dia-a-dia) e [A11](#a11-horizontes-mais-longos-e-a-qlike)).
 
 **2. Seleção e regularização acham sinal na direção do próximo minuto?**
 Não. Mínimos quadrados com as 45 candidatas tem R² no teste de −0,86% (WDO) e −2,60% (WIN). Escolhidos por validação cruzada, o lasso, o ridge e a seleção passo a passo ficam sem features, ou com pesos desprezíveis, e o R² fica perto de zero ([A3](#a3-seleção-passo-a-passo), [A5](#a5-lasso) e [A8](#a8-comparação-final)).
@@ -27,6 +27,8 @@ Em parte. Na intensidade, Cp, AIC, BIC, R² ajustado e validação cruzada escol
 6. **O melhor subconjunto usa 12 features escolhidas de antemão** e só o alvo de intensidade: com as 45, seriam 35 trilhões de modelos.
 7. **Nas seções de poucos dados e de alta dimensão, o R² no teste usa a média do treino inteiro como referência**, para que tamanhos de treino diferentes sejam medidos com a mesma régua.
 8. **Na alta dimensão, o lasso usa uma grade mais curta** (20 valores, até 1/100 do λ máximo) e a tolerância padrão do scikit-learn; com milhares de colunas, o caminho completo levaria minutos.
+9. **O HAR da amplitude foi especificado depois do lasso**, que só usou o treino. No teste dia a dia, os pregões até 19/11 já tinham sido vistos por essa escolha; só os 10 do teste (23/11 a 04/12) são inteiramente fora da amostra, e os resultados deles aparecem à parte.
+10. **Volatilidade de uma janela:** para h = 5, 15 e 30 minutos, o alvo é a raiz da média dos retornos ao quadrado dos próximos h minutos, sem atravessar a noite (com h = 1, é o \|retorno\| seguinte). A QLIKE usa a previsão elevada ao quadrado, limitada por baixo em 0,1 bp; nenhuma previsão chegou a esse limite.
 
 ---
 
@@ -88,6 +90,23 @@ Em parte. Na intensidade, Cp, AIC, BIC, R² ajustado e validação cruzada escol
 - **Na intensidade, todos os métodos com as 45 candidatas passam o HAR** por 1,2 a 1,6 ponto (WDO) e 2,3 a 3,3 pontos (WIN), de 2,4 a 7,1 erros-padrão por bootstrap de pregões do teste. O melhor é o ridge no WDO (19,3%) e o lasso no WIN (16,2%); entre si, os métodos ficam a até 0,4 ponto (WDO) e 1,0 ponto (WIN).
 - **Na direção, só mínimos quadrados com as 45 se afasta do HAR:** perde 0,99 ponto (WDO) e 2,25 pontos (WIN), 2,2 e 3,3 erros-padrão.
 
+### A9. A amplitude: um modelo enxuto e o teste do tick
+- **Três features bastam:** o HAR da amplitude tem R² no teste de 19,4% (WDO) e 16,4% (WIN), 1,6 e 3,4 pontos acima do HAR (3,0 e 5,6 erros-padrão), tanto quanto o lasso com as 45 (19,2% e 16,2%). Somar o HAR do \|retorno\| não acrescenta nada (19,3% e 16,4%).
+- **É volatilidade, não o tick:** separando a amplitude em até 1 tick e acima de 1 tick, no WDO o coeficiente da primeira parte é −0,12 (t = −0,6) e o da segunda, 0,17 (t = 8,1). O salto entre o preço de compra e o de venda não prevê nada; a oscilação além dele, sim. Só 2,4% dos minutos do WDO têm amplitude de até 1 tick. No WIN, 99,4% dos minutos têm 6 ticks ou mais, e a pergunta nem se coloca.
+
+### A10. O ganho dia a dia
+- **O HAR da amplitude ganha do HAR em 22 dos 23 pregões, nos dois ativos,** treinando com os pregões anteriores e testando cada dia de 03/11 a 04/12: 2,1 pontos de R² por dia no WDO e 2,9 no WIN, ~8 erros-padrão entre dias. Nos 10 dias do teste, 2,0 pontos (9 de 10 dias) e 3,5 pontos (10 de 10).
+- **O lasso com as 45 fica perto, mas atrás** (1,9 e 2,7 pontos), e mínimos quadrados com as 45 ganha menos (1,5 e 1,9) e em menos dias.
+
+![Ganho diário de R² sobre o HAR no walk-forward](../figures/ch06_walk_forward.png)
+
+### A11. Horizontes mais longos e a QLIKE
+- **A volatilidade de uma janela é bem mais previsível:** o R² do HAR da amplitude vai de 19,4% (1 minuto) a 43,7% (5), 58,4% (15) e 61,8% (30) no WDO, e de 16,4% a 33,0%, 40,2% e 39,3% no WIN.
+- **O HAR da amplitude ganha do HAR em todos os horizontes, em R² e em QLIKE:** por 1,6 a 7,7 pontos de R² no WDO e 3,4 a 14,1 no WIN (de 2,5 a 5,5 erros-padrão), e com QLIKE menor nos 8 casos (de 2,1 a 4,8 erros-padrão).
+- **Os modelos com as 45 candidatas perdem força nos horizontes longos:** no WDO, com 15 e 30 minutos, ficam abaixo do HAR em R² e em QLIKE. No WIN, em 30 minutos, o R² diz que ganham do HAR e a QLIKE diz que perdem, com erros-padrão grandes nos dois casos. As duas medidas pesam os minutos de forma diferente: o erro quadrático é dominado pelos mais agitados; a QLIKE mede o erro relativo de todos.
+
+![R² no teste conforme o horizonte da volatilidade](../figures/ch06_horizontes.png)
+
 ---
 
 ## Apêndice técnico
@@ -106,12 +125,15 @@ Em parte. Na intensidade, Cp, AIC, BIC, R² ajustado e validação cruzada escol
 | A6 | PCR e PLS | `pcr` (SVD) e `pls` (NIPALS com uma resposta) |
 | A2 a A6 | Validação cruzada | `curva_cv`, `resumo_cv` e `regra_1ep` (`src/validacao.py`); 10-fold com minutos sorteados, 5-fold com blocos de pregões, walk-forward a partir do 11º pregão |
 | A8 | Erro-padrão das diferenças | bootstrap dos 10 pregões do teste, 2.000 sorteios |
+| A9 | HAR da amplitude e teste do tick | médias móveis da amplitude no pregão; regressão com erros HAC (5 defasagens); tick de 0,5 ponto (WDO) e 5 pontos (WIN) |
+| A10 | Teste dia a dia | janela expansiva a partir do 10º pregão; lasso com λ por 5 blocos de pregões dentro da janela |
+| A11 | Horizontes e QLIKE | alvo `vol_fwd_h` (`src/dataset.py`); QLIKE = log f + σ²/f na escala da variância (Patton, 2011); erro-padrão por bootstrap de pregões |
 
 **Bibliotecas.** scikit-learn 1.9.1, numpy 2.5.5, pandas 2.3.3, matplotlib 3.11.2. Sementes fixas em todos os sorteios.
 
 **Verificações feitas.**
 - Testes automáticos (`tests/test_selecao.py`): o melhor subconjunto bate com a força bruta em todos os tamanhos; o 1º passo da seleção para a frente é a feature mais correlacionada com y; ridge e PLS batem com o scikit-learn; a PCR com todas as componentes é mínimos quadrados; o AIC escolhe o mesmo modelo que o Cp.
-- Teste de vazamento das features (`tests/test_dataset.py`) e teste de mutação com uma média móvel centrada.
+- Teste de vazamento das features (`tests/test_dataset.py`) e teste de mutação com uma média móvel centrada; teste do alvo de volatilidade de h minutos (só os próximos minutos do mesmo trecho).
 - O HAR e as 9 features reproduzem os R² no teste dos caps. 2 e 4 (17,77% e 12,94%; 14,15% e 9,71%).
 - Todas as escolhas usam só o treino; no walk-forward, só os pregões anteriores ao validado.
 

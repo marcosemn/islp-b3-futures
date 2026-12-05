@@ -133,10 +133,11 @@ Modelo de volatilidade em que a variância de cada período depende do retorno e
 
 ### Amplitude do minuto
 A diferença entre a máxima e a mínima do minuto, em bps do fechamento. O \|retorno\| de fechamento a fechamento ignora o que aconteceu dentro do minuto (o preço pode subir e voltar); a amplitude registra essa oscilação e é uma medida de volatilidade mais completa (Parkinson, 1980).
-- **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb), é a feature de maior peso no lasso de intensidade nos dois ativos, à frente do \|retorno\| atual, que fica de fora.
+- **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb), é a feature de maior peso no lasso de intensidade nos dois ativos, à frente do \|retorno\| atual, que fica de fora. O poder de previsão está na parte da amplitude acima de 1 tick (t = 8,1 no WDO); a parte de até 1 tick, que um salto entre compra e venda produz, não prevê nada (t = −0,6): é volatilidade, não microestrutura.
 
 ### Volatilidade realizada
 Raiz da soma dos retornos ao quadrado num período (aqui, os retornos de 1 minuto de um pregão). Mede quanto o preço oscilou de fato.
+- **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb) (seção 11), o alvo `vol_fwd_h` é a raiz da média dos retornos ao quadrado dos próximos h minutos. Ela é bem mais previsível que o \|retorno\| de 1 minuto: com o HAR da amplitude, R² no teste de 62% (WDO) e 39% (WIN) para h = 30, contra 19% e 16% para h = 1.
 
 ### Média móvel exponencial (EWMA)
 Média em que o peso de cada observação cai geometricamente com a idade: $v_t = \lambda v_{t-1} + (1-\lambda) x_t$. A **meia-vida** é o tempo para o peso cair pela metade. É a referência clássica para estimar volatilidade recente (RiskMetrics, J.P. Morgan, 1996).
@@ -144,6 +145,7 @@ Média em que o peso de cada observação cai geometricamente com a idade: $v_t 
 
 ### Modelo HAR (*heterogeneous autoregressive*)
 Regressão da volatilidade seguinte em médias da volatilidade passada em janelas de tamanhos diferentes (no original, 1 dia, 1 semana e 1 mês; Corsi, 2009). Cada janela representa participantes com horizontes diferentes. É simples e difícil de bater na previsão de volatilidade.
+- **HAR da amplitude:** a mesma ideia com a amplitude do minuto no lugar do \|retorno\| (a amplitude atual e as médias dela de 5 e 30 minutos). No [cap. 6](notebooks/ch06_model_selection.ipynb), com 3 features, prevê tanto quanto o lasso com 45 e ganha do HAR em 22 dos 23 pregões de um teste dia a dia, nos dois ativos.
 - **Aqui:** na escala de minutos, o \|retorno\| atual e as médias dos últimos 5 e 30 minutos. A regressão só com essas 3 médias tem R² fora da amostra de 17,8% (WDO) e 12,9% (WIN) na intensidade do próximo minuto, contra 14,2% e 9,7% das 9 features do cap. 2.
 
 ---
@@ -516,6 +518,10 @@ O alvo de um modelo de previsão é o que acontece **depois** (ex.: `fwd_ret_1`,
 ### Mudança de regime (não estacionariedade)
 O comportamento do mercado muda ao longo do tempo (volatilidade, volume, correlações). Um modelo treinado num período pode encontrar outro "mundo" no teste.
 - **Aqui:** o treino dos caps. 2 a 4 inclui 26/10. Com 22 pregões, o teste (11/11 a 19/11) foi mais calmo: só 39–41% dos minutos ficaram acima da mediana de |retorno| do treino. Com 27, o teste (17/11 a 27/11) foi mais agitado: 55% (WDO) e 52% (WIN). Com 32, o teste (23/11 a 04/12) teve agitação parecida com a do treino (50% e 52%), mas quase o dobro de minutos extremos no WDO (9,4%, contra 5% no treino).
+
+### QLIKE e funções de perda robustas
+Em previsão de volatilidade, o alvo observado (um retorno ao quadrado, uma volatilidade realizada) é só uma medida ruidosa da volatilidade verdadeira. Patton (2011) mostra que, nessa situação, só algumas funções de perda ordenam as previsões corretamente: o erro quadrático na escala da **variância** e a **QLIKE**, $L = \log f + \hat\sigma^2/f$, com f a previsão da variância e $\hat\sigma^2$ a variância realizada. O erro quadrático na escala da volatilidade, que é o do R² deste estudo, não tem essa garantia. A QLIKE mede o erro relativo, então um período calmo pesa tanto quanto um agitado, e pune mais prever volatilidade baixa demais do que alta demais.
+- **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb) (seção 11), o HAR da amplitude ganha do HAR em QLIKE em todos os horizontes; com 30 minutos no WIN, os modelos com 45 features ganham do HAR em R² e perdem em QLIKE.
 
 ### Validação *walk-forward*
 Treinar com o passado e testar no período seguinte, avançando a janela no tempo. É a forma correta de validar em séries temporais. O k-fold aleatório mistura passado e futuro e vaza informação (cap. 5 do ISLP). Com **janela expansiva**, o treino acumula todo o passado; com **janela móvel**, só os últimos períodos.

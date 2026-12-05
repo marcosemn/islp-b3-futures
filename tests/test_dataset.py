@@ -125,3 +125,18 @@ def test_ampliado_outro_ativo_e_faixas():
     assert faixas.sum(axis=1).le(1).all()
     assert faixas.loc[d.index < pd.Timestamp("2026-11-17 09:30")].eq(0).all().all()   # referência: 09:00-09:30
     assert faixas.loc[d.index >= pd.Timestamp("2026-11-17 09:30"), "faixa_1"].eq(1).all()
+
+
+def test_volatilidade_futura_usa_so_os_proximos_minutos_do_mesmo_trecho():
+    from src.dataset import montar_ampliado
+    neg = _negocios(["2026-11-17", "2026-11-18"], 5)
+    barras = time_bars(neg)
+    d = montar_ampliado(barras, time_bars(_negocios(["2026-11-17", "2026-11-18"], 6)))
+    ret = barras["ret"] * 1e4
+    for t in d.index[:50]:
+        i = barras.index.get_loc(t)
+        prox = barras.index[i + 1: i + 6]
+        if len(prox) == 5 and (prox.normalize() == t.normalize()).all():
+            assert d.loc[t, "vol_fwd_5"] == pytest.approx(np.sqrt(np.mean(ret.iloc[i + 1: i + 6] ** 2)))
+    ultimo = d.index[d.index.normalize() == pd.Timestamp("2026-11-17")][-1]
+    assert np.isnan(d.loc[ultimo, "vol_fwd_5"])            # não atravessa a noite

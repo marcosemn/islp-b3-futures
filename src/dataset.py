@@ -56,6 +56,8 @@ GRUPOS = {
     "horário": ["minuto"] + [f"faixa_{f}" for f in range(1, len(NOMES_FAIXAS))],
 }
 CANDIDATAS = [c for cols in GRUPOS.values() for c in cols]
+# Horizontes (minutos) do alvo de volatilidade realizada vol_fwd_h (cap. 6, seção 11)
+HORIZONTES = [5, 15, 30]
 
 
 def _movel(s: pd.Series, k: int, func: str = "mean") -> pd.Series:
@@ -69,6 +71,13 @@ def montar_ampliado(barras: pd.DataFrame, barras_outro: pd.DataFrame) -> pd.Data
     d = montar(barras)
     b = barras.copy()
     dia_b = b.index.normalize()
+    # alvo: volatilidade realizada dos próximos h minutos, raiz da média dos retornos ao quadrado (bps),
+    # sem atravessar a noite nem pausas; vazio quando faltam minutos no trecho. Com h = 1, é o abs_fwd.
+    r2_seguinte = ((b["ret"] * 1e4) ** 2).groupby(trading_segments(b.index)).shift(-1)
+    seg = trading_segments(b.index)
+    for h in HORIZONTES:
+        soma = r2_seguinte.groupby(seg).transform(lambda x, h=h: x[::-1].rolling(h, min_periods=h).sum()[::-1])
+        d[f"vol_fwd_{h}"] = np.sqrt(soma / h).reindex(d.index)
     b["amplitude"] = (b["high"] - b["low"]) / b["close"] * 1e4            # máxima − mínima do minuto, em bps
     b["log_vol"] = np.log(b["volume"])
     b = add_lags(add_lags(add_lags(b, "amplitude", 2), "log_vol", 2), "imbalance", 2)
