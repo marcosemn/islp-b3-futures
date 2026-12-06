@@ -560,27 +560,55 @@ Quando o número de features chega perto do número de observações, mínimos q
 
 ## Modelos não lineares (ISLP cap. 7)
 
+### Sazonalidade intradiária (*intraday seasonality*)
+O padrão típico de volume e volatilidade ao longo do pregão, que se repete de um dia para outro: agitação maior em alguns horários (abertura, divulgação de dados, abertura de outros mercados) e menor em outros.
+- **Aqui:** no [cap. 7](notebooks/ch07_beyond_linearity.ipynb), o WDO é mais agitado na abertura e se acalma ao longo do dia; o WIN tem um pico entre 10h e 12h. Sozinho, o horário explica de 6% a 8% do \|retorno\| do minuto seguinte.
+
 ### Linear nos coeficientes (*linear in the parameters*) e funções de base (*basis functions*)
-Um modelo pode ser não linear nas variáveis e continuar sendo ajustado por mínimos quadrados, desde que seja **linear nos coeficientes**: $y = \beta_0 + \beta_1 b_1(X) + \dots + \beta_K b_K(X) + \varepsilon$, em que as $b_k$ são **funções de base** fixas, escolhidas antes (potências de X, faixas de X, bases de spline). Termos polinomiais, funções degrau, splines e interações capturam efeitos não lineares desse jeito; uma combinação linear qualquer das variáveis, não, porque continua linear.
+Um modelo pode ser não linear nas variáveis e continuar sendo ajustado por mínimos quadrados, desde que seja **linear nos coeficientes**: $y = \beta_0 + \beta_1 b_1(X) + \dots + \beta_K b_K(X) + \varepsilon$, em que as $b_k$ são **funções de base** fixas, escolhidas antes (potências de X, faixas de X, bases de spline). É a ideia comum aos métodos do cap. 7: polinômios, funções degrau e splines são escolhas diferentes de base, e o ajuste continua sendo de mínimos quadrados, com toda a inferência da regressão linear. Termos polinomiais, funções degrau, splines e interações capturam efeitos não lineares desse jeito; uma combinação linear qualquer das variáveis, não, porque continua linear.
 
 ### Regressão polinomial (*polynomial regression*)
-Acrescenta $X^2, X^3, \dots, X^d$ como features. O grau d mede a complexidade e é escolhido por validação cruzada; graus acima de 3 ou 4 tendem a oscilar demais, sobretudo nas pontas de X. No exemplo do livro (consumo × potência, base Auto), o erro cai muito do grau 1 para o 2 e quase não muda depois.
+Acrescenta $X^2, X^3, \dots, X^d$ como features. Na prática, usam-se **polinômios ortogonais** (*orthogonal polynomials*), combinações das potências que não se correlacionam entre si e dão o mesmo ajuste com contas mais estáveis. O grau d mede a complexidade e é escolhido por validação cruzada; graus acima de 3 ou 4 tendem a oscilar demais, sobretudo nas pontas de X, onde há poucos dados. No exemplo do livro (consumo × potência, base Auto), o erro cai muito do grau 1 para o 2 e quase não muda depois.
+- **Aqui:** no WIN, o polinômio de grau 8 da amplitude, escolhido pelo walk-forward, tem R² de −449,9% no teste ([cap. 7](notebooks/ch07_beyond_linearity.ipynb), seção 3).
+
+### Bandas de confiança pontuais (*pointwise confidence bands*)
+Para cada valor $x_0$, o intervalo de 95% da curva ajustada: $\hat f(x_0) \pm 1{,}96\,\sqrt{\ell_0^\top \hat C \ell_0}$, com $\ell_0$ a base avaliada em $x_0$ e $\hat C$ a covariância dos coeficientes. "Pontuais" porque cada ponto tem a sua banda; não é uma faixa que contenha a curva inteira com 95%.
+- **Aqui:** na curva do horário, a banda por bootstrap de pregões é 3,9 vezes mais larga que a da fórmula clássica, e a HAC, 1,4 vez.
 
 ### Funções degrau (*step functions*)
-Cortam X em faixas nos pontos $c_1 < \dots < c_K$ e ajustam uma constante em cada faixa: na prática, dummies de faixa. Não impõem uma forma global, mas dão saltos nos cortes (dois valores de X quase iguais podem receber previsões bem diferentes) e ignoram a tendência dentro de cada faixa.
+Cortam X em faixas nos pontos $c_1 < \dots < c_K$ e ajustam uma constante em cada faixa: na prática, dummies de faixa. Não impõem uma forma global, mas dão saltos nos cortes (dois valores de X quase iguais podem receber previsões bem diferentes), ignoram a tendência dentro de cada faixa, e os cortes precisam ser escolhidos.
+- **Aqui:** as faixas de horário do cap. 3 são funções degrau; no cap. 7, dão quase o mesmo R² que polinômios e splines.
 
-### Polinômios por partes e splines (*piecewise polynomials*, *splines*)
-Um **polinômio por partes** ajusta um polinômio diferente em cada região de X, separadas por **nós** (*knots*). Uma **spline** é um polinômio por partes com a restrição de que as partes se emendem suavemente nos nós: na **spline cúbica**, a função e suas 1ª e 2ª derivadas são contínuas. Toda spline é uma função definida por partes; a função degrau é o caso de grau zero sem a continuidade.
-- **Graus de liberdade:** uma spline cúbica com K nós tem K + 4 (uma de grau d tem K + d + 1). Os nós costumam ir em quantis de X, e o número deles é escolhido por validação cruzada.
-- **Spline natural** (*natural spline*): restrita a ser linear além dos nós extremos, o que reduz a variância nas pontas, onde há poucos dados.
+### Polinômios por partes, nós e splines (*piecewise polynomials*, *knots*, *splines*)
+Um **polinômio por partes** ajusta um polinômio diferente em cada região de X, separadas por **nós** (*knots*); sem restrições, a curva quebra nos nós. Uma **spline** é um polinômio por partes com a restrição de que as partes se emendem suavemente nos nós. Toda spline é uma função definida por partes; a função degrau é o caso de grau zero sem a continuidade. Os nós costumam ir em quantis de X, e o número deles é escolhido por validação cruzada.
 
 ### Base de uma spline linear e base truncada (*truncated power basis*)
 A spline linear com um nó em t é um par de retas que se encontram em t sem salto. Uma base é $1,\ x,\ (x - t)_+$, em que $(x - t)_+ = (x - t)\cdot 1\{x > t\}$ é uma "rampa" que liga em t e permite mudar a inclinação. Bases equivalentes geram o mesmo espaço: $1,\ x,\ (x - t)\cdot 1\{x \le t\}$ (a rampa do outro lado) ou $1,\ (x - t)\cdot 1\{x \le t\},\ (x - t)\cdot 1\{x > t\}$, porque as duas rampas somam $x - t$. Indicadoras como $1\{x > t\}$ não servem: geram saltos em t.
 
+### Spline cúbica (*cubic spline*, *regression spline*)
+Polinômio cúbico por partes com a função e suas 1ª e 2ª derivadas contínuas nos nós. Com K nós, tem K + 4 graus de liberdade (uma spline de grau d tem K + d + 1). Flexível no meio, mas pode oscilar nas pontas.
+
+### Spline natural (*natural spline*)
+Spline cúbica restrita a ser linear antes do primeiro nó e depois do último. Gasta menos coeficientes nas pontas e reduz a variância ali, onde há poucos dados.
+- **Aqui:** na amplitude, a spline natural fica entre 12,1% e 12,7% de R² no teste em todos os esquemas, enquanto o polinômio dispara ([cap. 7](notebooks/ch07_beyond_linearity.ipynb), seção 3).
+
+### Spline suavizada e graus de liberdade efetivos (*smoothing spline*, *effective degrees of freedom*)
+A função que minimiza $\sum_i (y_i - g(x_i))^2 + \lambda \int g''(t)^2 dt$: o ajuste aos dados menos uma cobrança pela curvatura. A solução é uma spline natural com nós em todos os valores de x, encolhida pela penalidade. A flexibilidade se mede pelos **graus de liberdade efetivos**, o traço da matriz que leva y às previsões: 2 é a reta, n é interpolar os dados.
+- **Aqui:** na amplitude, a validação cruzada escolhe 3 graus de liberdade efetivos, quase uma reta.
+
+### Validação cruzada generalizada (*generalized cross-validation*, GCV)
+Uma aproximação do LOOCV calculada no próprio ajuste, a partir dos resíduos e dos graus de liberdade efetivos, sem reajustar o modelo. É o atalho usual para escolher o λ de splines suavizadas e GAMs.
+- **Aqui:** o GCV escolhe curvas flexíveis demais: 16 a 17 graus de liberdade na spline suavizada, com metade do R² no teste, e o menor λ possível no GAM, com previsões negativas para um \|retorno\| ([cap. 7](notebooks/ch07_beyond_linearity.ipynb), seções 4 e 6).
+
+### Regressão local (*local regression*, loess)
+Estima a curva em cada ponto $x_0$ com uma regressão ponderada só nos vizinhos: a fração s dos pontos mais próximos (o **span**), com pesos que caem com a distância. Span pequeno, curva flexível; span grande, curva quase global.
+- **Aqui:** na amplitude, a validação cruzada escolhe o maior span testado (80% dos minutos).
+
 ### Modelo aditivo generalizado (*generalized additive model*, GAM) e *backfitting*
-Soma funções não lineares de cada variável: $y = \beta_0 + f_1(X_1) + \dots + f_p(X_p) + \varepsilon$. Cada $f_j$ pode ser uma spline, um polinômio ou uma função degrau; com bases fixas, o GAM é uma regressão linear grande. Mantém a interpretação de "efeito de cada variável", mas não captura interações, a menos que elas sejam incluídas.
-- **Backfitting:** ajusta cada $f_j$ nos resíduos das outras, em ciclos, até estabilizar; converge para o ajuste conjunto.
+Soma funções não lineares de cada variável: $y = \beta_0 + f_1(X_1) + \dots + f_p(X_p) + \varepsilon$. Cada $f_j$ é um **efeito parcial** (*partial effect*), lido mantendo as outras variáveis fixas, e pode ser uma spline, um polinômio ou uma função degrau; com bases fixas (splines naturais, por exemplo), o GAM é uma regressão linear grande. Mantém a interpretação de "efeito de cada variável", mas não captura interações, a menos que elas sejam incluídas. O **GAM logístico** faz o mesmo com o log da chance.
+- **Backfitting:** com splines suavizadas, o livro ajusta cada $f_j$ nos resíduos das outras, em ciclos, até estabilizar; converge para o ajuste conjunto.
 - **Uma passada só não basta:** ajustar $f_1$, depois $f_2$ nos resíduos e somar não dá, em geral, o ajuste conjunto, **mesmo que X₁ e X₂ não sejam correlacionados**. Seria preciso que as colunas das bases fossem ortogonais na amostra, e correlação zero não garante isso: correlação mede só relação linear (com X₁ simétrica em torno de zero, X₂ = X₁² tem correlação zero com X₁, mas a base de X₁ reproduz X₂), e numa amostra finita a correlação nunca é exatamente zero.
+- **Aqui:** com a amplitude e o horário, o GAM não passa o HAR da amplitude linear no 1 minuto; no WIN, o horário curvo ganha cada vez mais com o horizonte (+6,9 pontos de R² em 30 minutos). No GAM logístico, as curvas melhoram o log-loss, não a AUC.
 
 ---
 

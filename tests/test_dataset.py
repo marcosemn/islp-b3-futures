@@ -91,7 +91,8 @@ def _negocios(dias, semente, n_por_minuto=3):
 
 
 def test_ampliado_tem_as_linhas_de_montar_e_nenhuma_feature_usa_o_futuro():
-    from src.dataset import CANDIDATAS, montar_ampliado
+    from src.dataset import CANDIDATAS, EXTRAS, montar_ampliado
+    CANDIDATAS = CANDIDATAS + EXTRAS
     dias = ["2026-11-17", "2026-11-18"]
     neg_a, neg_b = _negocios(dias, 1), _negocios(dias, 2)
     d = montar_ampliado(time_bars(neg_a), time_bars(neg_b))

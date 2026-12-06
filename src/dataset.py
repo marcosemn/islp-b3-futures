@@ -1,4 +1,4 @@
-"""Conjunto de modelagem dos capítulos 2 a 6: features conhecidas no fechamento do minuto t
+"""Conjunto de modelagem dos capítulos 2 a 7: features conhecidas no fechamento do minuto t
 e alvos do minuto t+1, com a mesma divisão treino/teste em todos os capítulos.
 
 `carregar()` dá as 9 features dos caps. 2 a 5; `carregar_ampliado()` acrescenta as dezenas de
@@ -56,6 +56,9 @@ GRUPOS = {
     "horário": ["minuto"] + [f"faixa_{f}" for f in range(1, len(NOMES_FAIXAS))],
 }
 CANDIDATAS = [c for cols in GRUPOS.values() for c in cols]
+# Médias da amplitude no pregão: com a amplitude, formam o "HAR da amplitude" do cap. 6 (seção 9)
+EXTRAS = ["amp_media_5", "amp_media_30"]
+HAR_AMP = ["amplitude", "amp_media_5", "amp_media_30"]
 # Horizontes (minutos) do alvo de volatilidade realizada vol_fwd_h (cap. 6, seção 11)
 HORIZONTES = [5, 15, 30]
 
@@ -91,6 +94,7 @@ def montar_ampliado(barras: pd.DataFrame, barras_outro: pd.DataFrame) -> pd.Data
     # médias e somas móveis nas linhas do conjunto de modelagem, dentro do pregão (como o HAR do cap. 4)
     for k in [5, 15, 30, 60]:
         d[f"media_{k}"] = _movel(d["abs_ret"], k)
+    d["amp_media_5"], d["amp_media_30"] = _movel(d["amplitude"], 5), _movel(d["amplitude"], 30)
     for k in [5, 15, 30]:
         d[f"soma_ret_{k}"] = _movel(d["ret"], k, "sum")
     d["media_dia"] = d["abs_ret"].groupby(d.index.normalize()).transform(lambda x: x.expanding().mean())
