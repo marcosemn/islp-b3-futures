@@ -426,7 +426,16 @@ Medidas de quão boas são as **probabilidades**, e não só as classes. **Log-l
 
 ### Inclinação de calibração (*calibration slope*)
 O coeficiente de uma logística de y sobre logit(p) num conjunto novo. Vale 1 quando as probabilidades têm a forma certa. Abaixo de 1, o modelo é confiante demais (probabilidades altas altas demais, baixas baixas demais); acima de 1, tímido demais. Uma correção só de intercepto não muda a inclinação.
-- **Aqui:** 0,71 para `extremo` no WDO e 0,86 no WIN. No WDO, o erro de calibração que sobra é de forma, não de nível.
+- **Aqui:** 0,71 para `extremo` no WDO e 0,86 no WIN. No WDO, o erro de calibração que sobra é de forma, não de nível. No [cap. 7](notebooks/ch07_beyond_linearity.ipynb) (seção 11), o GAM logístico do WIN fica com 0,79 em `extremo`: confiante demais.
+
+### Decomposição do Brier (*Brier score decomposition*) e diagrama de calibração (*reliability diagram*)
+Com as probabilidades agrupadas em faixas, o Brier se divide, aproximadamente, em **calibração − resolução + incerteza** (Murphy, 1973).
+- **Calibração** (*reliability*): o quanto a probabilidade média de cada faixa erra a frequência observada nela. Menor é melhor.
+- **Resolução** (*resolution*): o quanto as frequências das faixas se afastam da frequência geral, ou seja, o quanto o modelo separa casos de risco diferente. Maior é melhor; é a parte do Brier ligada à ordenação, que a AUC mede.
+- **Incerteza** (*uncertainty*): $\bar o(1-\bar o)$, com $\bar o$ a frequência do evento; não depende do modelo.
+
+O **diagrama de calibração** mostra, para cada faixa, a frequência observada contra a probabilidade média; um modelo calibrado fica sobre a diagonal.
+- **Aqui:** no [cap. 7](notebooks/ch07_beyond_linearity.ipynb) (seção 11), o GAM logístico do WIN reduz o termo de calibração de `agitado` de 2,95 para 0,90 (×1.000) e deixa a resolução quase igual (24,70 e 24,74): melhora as probabilidades sem mudar a AUC.
 
 ---
 
@@ -482,6 +491,10 @@ A chance de uma observação entrar numa amostra bootstrap é $1 - (1 - 1/n)^n \
 ### Simulação de Monte Carlo (*Monte Carlo simulation*)
 Gerar muitos conjuntos de dados artificiais de um modelo conhecido e aplicar o método a cada um. Como o valor verdadeiro é conhecido, dá para medir o viés e a cobertura do método, o que é impossível com os dados reais.
 - **Aqui:** 300 séries GARCH de 2.000 passos mostram que o bootstrap comum cobre 58% no nível de volatilidade, e os blocos de 200 passos, 89%.
+
+### Teste de permutação (*permutation test*)
+Um teste de hipótese sem fórmula. Se os rótulos dos grupos não importassem (a hipótese nula), qualquer redistribuição deles entre as observações seria igualmente provável. Calcula-se a estatística (por exemplo, a diferença de médias) em todas as redistribuições possíveis, ou em milhares sorteadas, e o p-valor é a fração delas com estatística pelo menos tão extrema quanto a observada. Não supõe distribuição normal, mas exige que as unidades permutadas sejam trocáveis sob a nula. Com dados dependentes, permuta-se a unidade que pode ser tratada como independente: aqui, o pregão inteiro, e não o minuto.
+- **Aqui:** no [cap. 7](notebooks/ch07_beyond_linearity.ipynb) (seção 9), cada pregão vira um número (a agitação relativa das 10h30 às 11h30 menos a das 11h30 às 12h30). As 203.490 divisões dos pregões do treino em 8 "antes" e 13 "depois" da mudança de horário dos EUA dão p-valor de 0,00001 no WIN.
 
 ### Carteira de variância mínima (*minimum variance portfolio*)
 Com dois ativos, a fração $\alpha = (\sigma_Y^2 - \sigma_{XY}) / (\sigma_X^2 + \sigma_Y^2 - 2\sigma_{XY})$ em X minimiza o risco $\text{Var}(\alpha X + (1-\alpha) Y)$. Com correlação negativa, a carteira tem risco bem menor que cada ativo.
@@ -562,7 +575,16 @@ Quando o número de features chega perto do número de observações, mínimos q
 
 ### Sazonalidade intradiária (*intraday seasonality*)
 O padrão típico de volume e volatilidade ao longo do pregão, que se repete de um dia para outro: agitação maior em alguns horários (abertura, divulgação de dados, abertura de outros mercados) e menor em outros.
-- **Aqui:** no [cap. 7](notebooks/ch07_beyond_linearity.ipynb), o WDO é mais agitado na abertura e se acalma ao longo do dia; o WIN tem um pico entre 10h e 12h. Sozinho, o horário explica de 6% a 8% do \|retorno\| do minuto seguinte.
+- **Aqui:** no [cap. 7](notebooks/ch07_beyond_linearity.ipynb), o WDO é mais agitado na abertura e se acalma ao longo do dia; o WIN tem um pico entre 10h e 12h. Sozinho, o horário explica de 6% a 8% do \|retorno\| do minuto seguinte. O pico do WIN segue o [relógio de Nova York](#relógio-de-referência-e-horário-de-verão-daylight-saving-time).
+
+### Relógio de referência e horário de verão (*daylight saving time*)
+O horário do dia pode ser medido em mais de um relógio. O pregão da B3 segue o horário de Brasília, mas parte da agitação vem de eventos marcados em Nova York: a divulgação de dados econômicos americanos (8h30 de lá) e a abertura da bolsa de ações (9h30 de lá). Como os EUA têm horário de verão e o Brasil não, a diferença entre os dois relógios muda duas vezes por ano: passa de 1 para 2 horas no primeiro domingo de novembro e volta no segundo domingo de março. Com isso, um evento de Nova York anda uma hora no relógio de Brasília.
+- **Armadilha:** um modelo com os dois relógios ao mesmo tempo só consegue separá-los pela mudança de horário, e a diferença entre eles vira uma dummy de período escondida. O modelo aprende o nível de agitação de cada período, não a forma do dia. Para comparar relógios, é preciso tirar o nível antes, por exemplo dividindo pela média do pregão.
+- **Aqui:** no [cap. 7](notebooks/ch07_beyond_linearity.ipynb) (seção 9), `minuto_ny` conta os minutos desde a abertura de Nova York. O pico do WIN ficava às 10h30 de Brasília até 30/10 e passou para as 11h30 depois de 01/11 (p-valor de 0,00001 num teste de permutação por pregão); o do WDO não se desloca. Na previsão, o relógio de Nova York sozinho piora o WIN, e os dois juntos empatam com o de Brasília: o dia também tem horários presos à B3.
+
+### Sazonalidade multiplicativa e fator de sazonalidade (*multiplicative seasonality*, *intraday periodicity*)
+Tratar o padrão do dia como um fator que **multiplica** o nível de volatilidade, em vez de se somar a ele: volatilidade do minuto = nível do dia × fator do horário, com o fator de média 1 (Andersen e Bollerslev, 1997). Na prática, estima-se o fator com a volatilidade de cada minuto relativa à do seu dia; divide-se a série por ele (**dessazonalização**, *deseasonalization*); modela-se a série dessazonalizada (por exemplo, com um HAR); e multiplica-se a previsão pelo fator dos minutos seguintes. Curvas desse tipo, de volume e de volatilidade ao longo do dia, também são usadas para distribuir ordens grandes ao longo do pregão.
+- **Aqui:** no [cap. 7](notebooks/ch07_beyond_linearity.ipynb) (seção 10), o HAR da amplitude multiplicativo não supera a versão somada no 1 minuto; em 30 minutos, no WIN, chega a 48,3% de R² no teste, +2,5 pontos sobre a versão somada (1,5 erro-padrão).
 
 ### Linear nos coeficientes (*linear in the parameters*) e funções de base (*basis functions*)
 Um modelo pode ser não linear nas variáveis e continuar sendo ajustado por mínimos quadrados, desde que seja **linear nos coeficientes**: $y = \beta_0 + \beta_1 b_1(X) + \dots + \beta_K b_K(X) + \varepsilon$, em que as $b_k$ são **funções de base** fixas, escolhidas antes (potências de X, faixas de X, bases de spline). É a ideia comum aos métodos do cap. 7: polinômios, funções degrau e splines são escolhas diferentes de base, e o ajuste continua sendo de mínimos quadrados, com toda a inferência da regressão linear. Termos polinomiais, funções degrau, splines e interações capturam efeitos não lineares desse jeito; uma combinação linear qualquer das variáveis, não, porque continua linear.

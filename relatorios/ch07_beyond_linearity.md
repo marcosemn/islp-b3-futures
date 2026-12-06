@@ -15,6 +15,15 @@ Em parte. As bandas de confiança da fórmula clássica ficam quase 4 vezes estr
 **3. O fluxo tem efeito não linear na direção do próximo minuto?**
 Não. Um único p-valor abaixo de 5% (o desequilíbrio do WIN, 0,011) não passa na correção por testes múltiplos, e a curva piora a previsão fora da amostra ([A6](#a6-o-fluxo-na-direção-notebook-seção-8)).
 
+**4. O pico de agitação acompanha o relógio de Nova York?**
+No WIN, sim; no WDO, não. Quando os EUA saíram do horário de verão, em 01/11, o pico do WIN passou das 10h30 para as 11h30 de Brasília, junto com a abertura da bolsa de Nova York (p-valor de 0,00001 num teste de permutação por pregão). Mas o dia também tem horários presos à B3: na previsão, o relógio de Nova York sozinho piora o WIN, e os dois relógios juntos empatam com o de Brasília ([A7](#a7-o-relógio-do-horário-notebook-seção-9)).
+
+**5. O efeito do horário se soma ao nível do dia ou o multiplica?**
+Nestes dados, multiplicar não supera somar. O HAR da amplitude multiplicativo fica atrás da versão somada no 1 minuto, inclusive dia a dia, e só vai à frente na volatilidade dos próximos 30 minutos do WIN (+2,5 pontos de R², 1,5 erro-padrão), sem significância ([A8](#a8-sazonalidade-multiplicativa-notebook-seção-10)).
+
+**6. Por que o GAM logístico melhora o log-loss sem mudar a AUC?**
+Porque o ganho está na calibração, não na resolução: as curvas corrigem o nível da probabilidade ao longo do dia, sem separar melhor os minutos de risco diferente. No WDO, todos os modelos superestimam a chance de minuto agitado no teste, de 7,6 a 8,6 pontos percentuais, um erro do período que nenhuma curva corrige ([A9](#a9-calibração-do-gam-logístico-notebook-seção-11)).
+
 ---
 
 ## Premissas
@@ -26,6 +35,10 @@ Não. Um único p-valor abaixo de 5% (o desequilíbrio do WIN, 0,011) não passa
 5. **Na spline suavizada, o λ de cada número de graus de liberdade é calibrado uma vez, no treino inteiro**, e usado igual em todos os folds.
 6. **No GAM com splines naturais, todos os termos têm o mesmo número de graus de liberdade**, escolhido por validação cruzada. O teste de não linearidade separa, em cada spline, a parte que não é reta.
 7. **Erros-padrão:** as bandas e os testes aparecem com a fórmula clássica (a do livro), com HAC e, nas bandas, com bootstrap por pregões; as diferenças no teste, com bootstrap por pregões do teste.
+8. **O relógio de Nova York** é calculado a partir do horário de Brasília com o fuso `America/New_York` (`minuto_ny`, em `src/dataset.py`): a abertura de Nova York caiu às 10h30 de Brasília até 30/10 e às 11h30 a partir de 03/11. No treino, são 9 pregões no primeiro período e 13 no segundo; o teste todo é do segundo. As descrições da seção 9 usam a agitação relativa ao pregão (o \|retorno\| seguinte dividido pela média do pregão) e deixam 26/10 de fora.
+9. **A hipótese do relógio surgiu de uma olhada nos 32 pregões, inclusive os do teste, antes do notebook.** O teste continua conferindo os modelos, mas não é uma confirmação às cegas dessa hipótese.
+10. **O fator multiplicativo** é estimado com a amplitude de cada minuto relativa à média do seu pregão, por splines naturais no relógio de Brasília, no de Nova York ou nos dois, sempre no pedaço de ajuste. Nos horizontes de 5 a 30 minutos, ele é escolhido de novo por blocos de pregões, no próprio alvo.
+11. **Calibração:** a decomposição do Brier usa 10 faixas de probabilidade com o mesmo número de minutos; o erro de nível por horário usa as faixas do cap. 3.
 
 ---
 
@@ -60,16 +73,36 @@ Não. Um único p-valor abaixo de 5% (o desequilíbrio do WIN, 0,011) não passa
 ![Efeitos parciais do GAM com splines naturais](../figures/ch07_gam.png)
 
 ### A5. GAM logístico (notebook, seção 7)
-- **As curvas melhoram as probabilidades, não a ordenação:** a AUC fica a até 0,003 da logística linear, e o log-loss cai nos quatro casos, por até 3,6 erros-padrão. Boa parte do ganho vem só de acrescentar o horário.
+- **As curvas melhoram as probabilidades, não a ordenação:** a AUC fica a até 0,003 da logística linear, e o log-loss cai nos quatro casos, por até 3,6 erros-padrão. Boa parte do ganho vem só de acrescentar o horário. O [A9](#a9-calibração-do-gam-logístico-notebook-seção-11) mostra de onde vem esse ganho.
 
 ### A6. O fluxo na direção (notebook, seção 8)
 - **Nenhum efeito não linear sobrevive:** só o desequilíbrio do WIN tem p-valor abaixo de 5% (0,011; 0,016 na parte curva), acima do limite de Bonferroni para 16 testes (~0,003). O GAM tem R² de validação menor que o modelo linear em todos os esquemas e −1,83% no teste do WIN, e o retorno seguinte médio por decil de desequilíbrio não tem padrão.
+
+### A7. O relógio do horário (notebook, seção 9)
+- **No WIN, o pico andou uma hora junto com Nova York.** Até 30/10, a meia hora mais agitada era a das 10h30 (1,88 vez a média do pregão; pico em 5 de 8 pregões); de 03/11 a 19/11, a das 11h30 (1,82; pico em 10 de 13). Por pregão, a agitação das 10h30 às 11h30 menos a das 11h30 às 12h30 é positiva em 8 de 8 pregões antes da mudança e em 3 de 13 depois (p-valor de 0,00001 por permutação; 0,0006 contra os pregões do teste). No WDO, não há deslocamento (p-valores de 0,21 e 0,41).
+- **Às 10h, o WIN fica agitado nos três períodos** (de 1,41 a 1,62 vez a média do pregão): esse horário segue a B3, não Nova York.
+- **Um relógio só não basta.** Na previsão com o HAR da amplitude, o relógio de Nova York sozinho piora o WIN de −0,3 ponto de R² (1 minuto) a −5,2 pontos (30 minutos), de 2,1 a 3,1 erros-padrão; os dois relógios juntos empatam com o de Brasília. Na forma do dia (agitação relativa), os dois juntos ganham por pouco no teste do WIN (8,8% contra 8,7%).
+- **A armadilha dos dois relógios:** com o \|retorno\| como alvo, o modelo com os dois relógios tem 15,7% de R² na validação por blocos do WIN e 4,8% no teste, contra 8,3% e 7,4% do relógio de Brasília. Como a diferença entre os relógios muda em 01/11, ela funciona como uma dummy de período: o modelo prevê, em média, o nível dos pregões de novembro do treino (3,09 bps no WIN), e o teste teve 3,74.
+
+![Agitação relativa no relógio de Brasília e no de Nova York, antes e depois do fim do horário de verão americano](../figures/ch07_relogio.png)
+
+### A8. Sazonalidade multiplicativa (notebook, seção 10)
+- **No 1 minuto, o modelo multiplicativo empata com o HAR linear:** de 19,36% a 19,47% no teste do WDO (19,36% do HAR linear) e de 16,50% a 16,61% no WIN (16,39%). Dia a dia, ganha +0,01 ponto no WDO e +0,06 no WIN (menos de 1 erro-padrão), contra +0,42 da versão somada no WIN (3,0 erros-padrão).
+- **Só em 30 minutos, no WIN, vai à frente da versão somada:** 48,3% de R² no teste, +9,0 pontos sobre o HAR linear (4,3 erros-padrão) e +2,5 sobre o somado (1,5 erro-padrão). Em 1 e 5 minutos, fica um pouco atrás do somado; em 15, empata. No WDO, nenhuma versão do horário passa de 2 erros-padrão sobre o HAR linear.
+- **Todas as previsões ficam positivas** (a menor, 0,79 bp): as previsões negativas do A4 vieram do GAM com λ pela GCV.
+
+### A9. Calibração do GAM logístico (notebook, seção 11)
+- **O ganho está na calibração, não na resolução.** No WIN agitado, o Brier cai 3,1 (×1.000; 4,6 erros-padrão), com o termo de calibração de 2,95 para 0,90 e a resolução de 24,70 para 24,74; no WDO extremo, cai 1,5 (2,4 erros-padrão). O erro de nível entre as faixas de horário cai de 4,4 para 1,6 pontos percentuais no WIN agitado e de 2,4 para 1,1 no WDO extremo.
+- **No WDO agitado, todos os modelos superestimam a chance de minuto agitado no teste,** de 7,6 a 8,6 pontos percentuais, e nenhuma curva corrige isso.
+- **No WIN extremo, o GAM fica confiante demais** (inclinação de calibração de 0,79).
+
+![Diagramas de calibração e erro de nível por faixa de horário](../figures/ch07_calibracao.png)
 
 ---
 
 ## Apêndice técnico
 
-**Dados.** `src/dataset.py`: `carregar_ampliado()`, com as médias da amplitude (`amp_media_5`, `amp_media_30`) e a lista `HAR_AMP`. No treino, 12.431 minutos de WDO e 12.315 de WIN; no teste, 5.628 e 5.554. Os alvos de volatilidade de h minutos são os do cap. 6 (`vol_fwd_h`).
+**Dados.** `src/dataset.py`: `carregar_ampliado()`, com as médias da amplitude (`amp_media_5`, `amp_media_30`), a lista `HAR_AMP` e `minuto_ny` (minutos desde a abertura de Nova York, com o horário de verão americano). No treino, 12.431 minutos de WDO e 12.315 de WIN; no teste, 5.628 e 5.554. Os alvos de volatilidade de h minutos são os do cap. 6 (`vol_fwd_h`).
 
 **Modelos e métodos.**
 
@@ -83,6 +116,9 @@ Não. Um único p-valor abaixo de 5% (o desequilíbrio do WIN, 0,011) não passa
 | A4 | GAM | splines naturais por termo e mínimos quadrados (2 a 8 graus de liberdade por termo); `pygam` com λ pela GCV; não linearidade por teste de Wald na parte da spline ortogonal à reta |
 | A5 | GAM logístico | `statsmodels` `Logit` nas bases de spline natural; AUC e log-loss, com erro-padrão por bootstrap de pregões |
 | A6 | GAM na direção | splines naturais com 4 graus de liberdade; testes de Wald com HAC |
+| A7 | Relógio do horário | `minuto_ny` pelo fuso `America/New_York` do pandas; splines naturais em um ou dois relógios (3 a 12 graus de liberdade cada), ajustadas nas médias por horário; teste de permutação exato por pregão |
+| A8 | Sazonalidade multiplicativa | fator por splines naturais na amplitude relativa ao pregão (Andersen e Bollerslev, 1997), 3 a 12 graus de liberdade; HAR da amplitude dessazonalizado por mínimos quadrados; fator escolhido por blocos de pregões em cada horizonte |
+| A9 | Calibração | decomposição do Brier em 10 faixas (Murphy, 1973); erro de nível por faixa de horário; inclinação de calibração (`statsmodels` `Logit`); diferenças de Brier com erro-padrão por bootstrap de pregões |
 
 **Bibliotecas.** ISLP 0.6.0, pygam 0.12.0, statsmodels 0.15.0, scikit-learn 1.9.1, scipy 1.16.3, numpy 2.5.5, pandas 2.3.3, matplotlib 3.11.2. Sementes fixas em todos os sorteios.
 
@@ -90,6 +126,8 @@ Não. Um único p-valor abaixo de 5% (o desequilíbrio do WIN, 0,011) não passa
 - As médias da amplitude em `src/dataset.py` reproduzem as do cap. 6 e passam no teste de vazamento por perturbação do futuro.
 - O HAR da amplitude linear reproduz o R² no teste do cap. 6 (19,36% e 16,39%).
 - O diagnóstico do GAM com GCV aponta os minutos que concentram o erro (seção 6 do notebook).
+- `minuto_ny` tem teste unitário com datas dos dois lados do fim do horário de verão americano e da volta dele, em março de 2027.
+- O ajuste das curvas de horário nas médias por horário reproduz os mínimos quadrados nos minutos, e, com o fator igual a 1, as médias móveis dessazonalizadas reproduzem as de `src/dataset.py` (conferências no notebook).
 - Todas as escolhas usam só o treino; no walk-forward, só os pregões anteriores ao testado.
 
 **Reprodução.**

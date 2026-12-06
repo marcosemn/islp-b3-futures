@@ -141,3 +141,11 @@ def test_volatilidade_futura_usa_so_os_proximos_minutos_do_mesmo_trecho():
             assert d.loc[t, "vol_fwd_5"] == pytest.approx(np.sqrt(np.mean(ret.iloc[i + 1: i + 6] ** 2)))
     ultimo = d.index[d.index.normalize() == pd.Timestamp("2026-11-17")][-1]
     assert np.isnan(d.loc[ultimo, "vol_fwd_5"])            # não atravessa a noite
+
+
+def test_minuto_ny_acompanha_o_horario_de_verao_dos_eua():
+    from src.dataset import minutos_desde_abertura_ny
+    # os EUA saíram do horário de verão em 01/11/2026; o horário de Brasília não muda
+    idx = pd.DatetimeIndex(["2026-10-30 09:00", "2026-10-30 10:30", "2026-11-03 10:30", "2026-11-03 11:30",
+                            "2027-03-15 10:30"])
+    assert minutos_desde_abertura_ny(idx).tolist() == [-90, 0, -60, 0, 0]

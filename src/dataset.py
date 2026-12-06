@@ -56,11 +56,20 @@ GRUPOS = {
     "horário": ["minuto"] + [f"faixa_{f}" for f in range(1, len(NOMES_FAIXAS))],
 }
 CANDIDATAS = [c for cols in GRUPOS.values() for c in cols]
-# Médias da amplitude no pregão: com a amplitude, formam o "HAR da amplitude" do cap. 6 (seção 9)
-EXTRAS = ["amp_media_5", "amp_media_30"]
+# Médias da amplitude no pregão: com a amplitude, formam o "HAR da amplitude" do cap. 6 (seção 9);
+# minuto_ny é o horário no relógio de Nova York (cap. 7, seção 9)
+EXTRAS = ["amp_media_5", "amp_media_30", "minuto_ny"]
 HAR_AMP = ["amplitude", "amp_media_5", "amp_media_30"]
 # Horizontes (minutos) do alvo de volatilidade realizada vol_fwd_h (cap. 6, seção 11)
 HORIZONTES = [5, 15, 30]
+
+
+def minutos_desde_abertura_ny(indice: pd.DatetimeIndex) -> np.ndarray:
+    """Minutos desde as 9h30 de Nova York (abertura da bolsa de ações americana), para horários de
+    Brasília sem fuso. Acompanha o horário de verão dos EUA: a abertura cai às 10h30 de Brasília com
+    os EUA no horário de verão e às 11h30 fora dele. Negativo antes da abertura."""
+    ny = indice.tz_localize("America/Sao_Paulo").tz_convert("America/New_York")
+    return np.asarray((ny.hour - 9) * 60 + ny.minute - 30)
 
 
 def _movel(s: pd.Series, k: int, func: str = "mean") -> pd.Series:
@@ -105,6 +114,7 @@ def montar_ampliado(barras: pd.DataFrame, barras_outro: pd.DataFrame) -> pd.Data
     faixa = pd.cut(d.index.hour + d.index.minute / 60, FAIXAS, right=False, labels=False)
     for f in range(1, len(NOMES_FAIXAS)):
         d[f"faixa_{f}"] = (faixa == f).astype(float)
+    d["minuto_ny"] = minutos_desde_abertura_ny(d.index)
     # outro ativo no mesmo minuto t (o fechamento dos dois é simultâneo)
     o = barras_outro.copy()
     o["ret"] = o["ret"] * 1e4
