@@ -2,7 +2,7 @@
 
 Conceitos de mercado, microestrutura e estatística que aparecem neste estudo. Cada um tem o que é, por que importa aqui e onde aparece no repositório. A lista cresce conforme novos conceitos entram no código.
 
-**Sumário:** [Mercado e contratos](#mercado-e-contratos) · [Microestrutura](#microestrutura) · [Retornos e estatística descritiva](#retornos-e-estatística-descritiva) · [Regressão e inferência](#regressão-e-inferência) · [Aprendizado estatístico (ISLP cap. 2)](#aprendizado-estatístico-islp-cap-2) · [Regressão linear (ISLP cap. 3)](#regressão-linear-islp-cap-3) · [Classificação (ISLP cap. 4)](#classificação-islp-cap-4) · [Reamostragem (ISLP cap. 5)](#reamostragem-islp-cap-5) · [Seleção e regularização (ISLP cap. 6)](#seleção-e-regularização-islp-cap-6) · [Validação de modelos](#validação-de-modelos)
+**Sumário:** [Mercado e contratos](#mercado-e-contratos) · [Microestrutura](#microestrutura) · [Retornos e estatística descritiva](#retornos-e-estatística-descritiva) · [Regressão e inferência](#regressão-e-inferência) · [Aprendizado estatístico (ISLP cap. 2)](#aprendizado-estatístico-islp-cap-2) · [Regressão linear (ISLP cap. 3)](#regressão-linear-islp-cap-3) · [Classificação (ISLP cap. 4)](#classificação-islp-cap-4) · [Reamostragem (ISLP cap. 5)](#reamostragem-islp-cap-5) · [Seleção e regularização (ISLP cap. 6)](#seleção-e-regularização-islp-cap-6) · [Modelos não lineares (ISLP cap. 7)](#modelos-não-lineares-islp-cap-7) · [Validação de modelos](#validação-de-modelos)
 
 ---
 
@@ -166,6 +166,10 @@ A probabilidade de ver um beta pelo menos tão longe de zero quanto o estimado *
 ### R²
 A fração da variação de Y explicada pelo modelo, de 0 a 1 quando medida nos próprios dados do ajuste (com intercepto). Na regressão simples, é a correlação entre X e Y ao quadrado. Em retornos de curto prazo, valores muito pequenos (como 0,1%) já são comuns, e mesmo assim podem ter valor econômico se forem estáveis.
 
+### Significância estatística × tamanho do efeito (*statistical significance* × *effect size*)
+O p-valor e a estatística t dizem o quanto se pode ter **certeza** de que um efeito existe (β ≠ 0), não o quanto ele é **forte**. A força está no tamanho do coeficiente e no R². Com muitas observações, o erro-padrão encolhe, e até um efeito irrelevante dá t alto e p-valor minúsculo: dá para ter t = 30 e R² = 0,1%.
+- **Exemplo do curso:** entre "R² = 0,9", "p-valor = 0,0001" e "t = 30", só o R² indica uma relação forte.
+
 ### Erros-padrão HAC (Newey-West; *heteroskedasticity and autocorrelation consistent*)
 *Heteroskedasticity and Autocorrelation Consistent.* A fórmula padrão do erro-padrão supõe erros independentes e com variância constante. Em finanças isso falha: a volatilidade muda ao longo do tempo e observações vizinhas se influenciam. O resultado é um erro-padrão pequeno demais, e coisas parecem significativas sem ser. O HAC corrige o erro-padrão para esses dois problemas. O beta não muda, só a incerteza em volta dele.
 - **Aqui:** as regressões do [notebook 00](notebooks/00_exploracao_wdo_win.ipynb) usam `cov_type="HAC"`. No teste de reversão de 1 minuto, o HAC reduz o |t| quase pela metade em relação ao erro-padrão comum.
@@ -222,6 +226,7 @@ Nas pontas da faixa de x, os K vizinhos mais próximos ficam todos de um lado s�
 
 ### Padronização (*standardization*)
 Subtrair a média e dividir pelo desvio-padrão de cada feature, para que todas fiquem na mesma escala. Sem isso, no KNN, uma feature medida em minutos (0 a 560) dominaria outra medida em bps (0 a 10) só por causa da unidade. A média e o desvio-padrão vêm **só do treino**, para não vazar informação do teste.
+- **Na validação cruzada:** padronizar a base inteira antes de dividir em folds deixa as partes de validação influenciarem a escala do ajuste. O vazamento é pequeno (não usa y), mas a regra é a mesma da seleção de features. Com `make_pipeline(StandardScaler(), modelo)` dentro do `cross_val_score`, o scikit-learn refaz a padronização em cada fold.
 - **Aqui:** `StandardScaler` antes de cada KNN.
 
 ### Treino × teste (*training* × *test set*) e MSE
@@ -269,6 +274,8 @@ O desvio-padrão do erro da regressão: quanto o Y real se afasta, tipicamente, 
 
 ### Intervalo de confiança (*confidence interval*)
 A faixa que, com 95% de confiança, contém o valor verdadeiro de um coeficiente: aproximadamente o coeficiente ± 2 erros-padrão. Se o intervalo não inclui zero, o coeficiente é significativo a 5%.
+- **Interpretação:** o parâmetro verdadeiro é fixo; quem é aleatório é o intervalo, que depende da amostra. Os 95% descrevem o **procedimento**: em amostragens repetidas, 95% dos intervalos construídos assim contêm o valor verdadeiro. Depois de calculado (por exemplo, de 0,4 a 0,5), o intervalo contém ou não o parâmetro; dizer "há 95% de probabilidade de o parâmetro estar entre 0,4 e 0,5" é a leitura bayesiana, não a do intervalo de confiança.
+- **Teste de hipótese:** os valores b em que $H_0: \beta = b$ **não** é rejeitada a 5% (bilateral) são exatamente os do intervalo de 95%. Com $\hat\beta = 0{,}5$ e erro-padrão 0,2, vão de 0,108 a 0,892.
 - **Aqui:** com erros HAC, o efeito do \|retorno\| atual no WDO fica entre 0,26 e 0,34 bp por bp.
 
 ### Intervalo de confiança × intervalo de previsão (*confidence* × *prediction interval*)
@@ -285,6 +292,9 @@ Uma feature pode parecer importante sozinha só porque é correlacionada com out
 
 ### Variável qualitativa (*qualitative predictor*) e *dummy*
 Uma variável de categorias (como a faixa de horário) entra na regressão como várias *dummies* (0 ou 1), uma por categoria, menos uma: a **categoria de referência**. Cada coeficiente é a diferença em relação a ela.
+- **Por que uma a menos:** com uma dummy para cada categoria, a soma delas é sempre 1, igual à coluna do intercepto. É colinearidade perfeita (a "armadilha das dummies"), e os coeficientes não podem ser estimados.
+- **Leitura dos p-valores:** cada p-valor testa uma categoria **contra a referência**, e muda se a referência mudar; as previsões não mudam. Para saber se a variável importa como um todo, o certo é o teste F das dummies juntas. Uma dummy não significativa não prova que a diferença é zero: o intervalo de confiança pode ir para os dois lados (no exemplo de etnia da base Credit, o intervalo da dummy de caucasianos vai de −124 a +99 dólares).
+- **Previsão:** usa os coeficientes estimados, significativos ou não. A previsão de cada categoria é a média de Y nela; tirar a variável do modelo faz todos receberem a média geral, e não o valor da referência.
 - **Aqui:** faixas de horário com a primeira meia hora como referência, e uma dummy para 26/10, que vale +2,1 bps (WDO) e +4,9 bps (WIN) de agitação.
 
 ### Interação (sinergia; *interaction*) e princípio hierárquico (*hierarchical principle*)
@@ -329,6 +339,9 @@ Regressão linear com Y codificado como 0 ou 1. A previsão estima P(Y = 1 | X),
 
 ### Regressão logística (*logistic regression*)
 Modela a probabilidade de uma classe com uma curva em S, sempre entre 0 e 1: $p(X) = e^{\beta_0 + \beta_1 X} / (1 + e^{\beta_0 + \beta_1 X})$. Equivale a dizer que o log da chance é linear em X.
+- **O que é linear:** o **logit** é linear em X; a **probabilidade** não é. O mesmo vale para o discriminante do LDA: as fronteiras são lineares, as probabilidades não.
+- **Ponto de 50%:** a probabilidade é 0,5 quando o expoente é zero, ou seja, em $X = -\beta_0/\beta_1$. No exemplo de default do livro ($\beta_0 = -10{,}65$, $\beta_1 = 0{,}0055$), num saldo de ~US$ 1.937.
+- **Classificar:** a saída do modelo é uma probabilidade; o rótulo sai de um limiar (por padrão, 0,5). No scikit-learn, `predict_proba` devolve a probabilidade e `predict`, a classe.
 - **Aqui:** a chance de o próximo minuto ser agitado cresce com o \|retorno\| atual; a curva acompanha os dados até o percentil 99.
 
 ### Chance (*odds*), log da chance (*logit*) e razão de chances (*odds ratio*)
@@ -337,6 +350,7 @@ A **chance** é $p/(1-p)$: chance 1 é 50%, chance 3 é 75%. O **log da chance**
 
 ### Máxima verossimilhança (*maximum likelihood*)
 Escolhe os parâmetros que tornam os dados observados mais prováveis. Na logística, não há fórmula fechada: o computador procura o máximo da log-verossimilhança, que é uma função côncava (um único pico). Na regressão linear com erros normais, coincide com os mínimos quadrados.
+- **IRLS:** o algoritmo usual para a logística (o do `glm` do R, por exemplo) resolve uma sequência de mínimos quadrados ponderados (*iteratively reweighted least squares*). O critério continua sendo a verossimilhança; dizer que a logística é "ajustada por mínimos quadrados ponderados" é considerado errado.
 
 ### Teste de razão de verossimilhança (*likelihood ratio test*)
 Compara a log-verossimilhança $\ell$ de dois modelos encaixados: $2(\ell_\text{maior} - \ell_\text{menor})$ segue uma qui-quadrado com tantos graus de liberdade quantos parâmetros a mais. É o análogo do teste F para modelos estimados por máxima verossimilhança.
@@ -369,6 +383,7 @@ Como o LDA, mas com uma matriz de covariância por classe. A fronteira vira quad
 
 ### Naive Bayes
 Modelo generativo que supõe as features **independentes dentro de cada classe**: $f_k(x)$ vira o produto das distribuições de cada feature, que podem ser normais ou estimadas sem forma imposta (por exemplo, por histograma). A hipótese raramente é verdadeira, mas reduz muito a variância.
+- **Relação com a QDA:** o naive Bayes gaussiano é uma QDA com as covariâncias dentro de cada classe fixadas em zero (matriz diagonal). É um caso particular dela, então a QDA é sempre a classe de modelos mais flexível; em troca, estima só p variâncias por classe, contra p(p + 1)/2.
 - **Aqui:** a hipótese é falsa (correlações de 0,21 a 0,48 dentro das classes), e mesmo assim o naive Bayes é o melhor método com poucos dados de treino. Com milhares de minutos, o viés aparece, e ele fica de 2,0 a 4,4 pontos atrás do LDA.
 
 ### Matriz de confusão (*confusion matrix*)
@@ -376,6 +391,7 @@ Tabela que cruza a classe real com a prevista. Separa os dois tipos de erro: **f
 
 ### Sensibilidade, especificidade e precisão (*sensitivity*, *specificity*, *precision*)
 **Sensibilidade:** fração dos positivos reais que o modelo marcou. **Especificidade:** fração dos negativos reais que ele deixou de marcar. **Precisão:** fração dos marcados que eram positivos. A taxa de falsos positivos é 1 − especificidade.
+- **Como não confundir:** o que muda é o denominador. As taxas de falsos positivos e de falsos negativos dividem pela **classe real** (a linha da matriz); a precisão divide pela **classe prevista** (a coluna). Com 9.000 verdadeiros negativos, 300 falsos positivos, 200 falsos negativos e 500 verdadeiros positivos: taxa de falsos positivos = 300 / 9.300 ≈ 3,2% ("dos negativos, quantos acusei"); 1 − precisão = 300 / 800 = 37,5% ("dos que acusei, quantos eram negativos"); taxa de falsos negativos = 200 / 700 ≈ 28,6%.
 
 ### Limiar de decisão (*decision threshold*)
 A probabilidade a partir da qual o modelo marca "positivo". Com 0,5, minimiza o erro total; em eventos raros, isso costuma deixar passar quase todos os positivos. Baixar o limiar troca falsos negativos por falsos positivos; o limiar certo depende do custo de cada erro.
@@ -434,11 +450,22 @@ Sortear observações coloca no ajuste vizinhos no tempo das observações de va
 
 ### Seleção dentro do fold (o jeito errado e o certo; *the wrong and right way to do cross-validation*)
 Toda escolha feita olhando os dados (quais features usar, qual K, qual grau) faz parte do modelo e precisa ser refeita dentro de cada fold, só com o pedaço de ajuste. Escolher antes e validar depois faz o modelo parecer melhor do que é, mesmo sem sinal nenhum.
+- **Consequências:** como a seleção é refeita em cada fold, cada fold pode escolher features diferentes; a validação cruzada escolhe o **número** de features, e as features do modelo final saem de uma última seleção com todos os dados. Feita do jeito errado, a validação favorece modelos complexos demais, porque as features escolhidas por acaso também "ajudam" nas partes de validação que influenciaram a escolha.
 - **Aqui:** com 180 colunas de ruído puro e 3 pregões, escolher as 10 mais correlacionadas com o retorno seguinte antes da validação dá R² de +2,3% e +2,6%; escolhendo dentro de cada fold, −3,8% e −2,9%.
+
+### Viés do erro de validação cruzada na escolha de modelos (*optimism*; maldição do vencedor, *winner's curse*)
+Quando a validação cruzada é usada para **escolher** entre modelos, o erro estimado do escolhido tem dois vieses em sentidos opostos. **Para cima:** cada ajuste usa só parte dos dados (90% no 10-fold), e um modelo treinado com menos dados erra mais que o final. **Para baixo:** cada erro de validação tem ruído, e escolher o menor favorece o modelo que teve sorte, cuja estimativa saiu abaixo da verdadeira. Qual domina depende do caso, então o viés pode ir para qualquer lado. Os dois não se anulam de forma sistemática.
+- **Por que a validação cruzada funciona mesmo assim:** para **escolher**, importa a ordem entre os modelos, e o viés para cima atinge todos de forma parecida. Para **medir** o erro do escolhido sem viés, é preciso um conjunto de teste que não participou da escolha, ou validação cruzada aninhada (*nested*).
 
 ### Bootstrap
 Estimar a incerteza de uma estatística refazendo-a em muitas amostras sorteadas **com reposição** dos próprios dados, do mesmo tamanho da original; o desvio-padrão das estimativas é o erro-padrão. Não exige fórmula. Sortear observações soltas supõe que elas sejam independentes. Sortear pares (x, y) numa regressão reproduz o erro-padrão robusto à heterocedasticidade.
+- **Bootstrap × validação cruzada × HAC:** a validação cruzada estima o erro de **previsão**, para escolher modelos; o bootstrap e o HAC estimam a **incerteza** de uma estimativa (erro-padrão, intervalo). O HAC corrige a fórmula; o bootstrap simula. Sozinho, o bootstrap não é bom para estimar erro de previsão (ver [out-of-bag](#out-of-bag-e-a-fração-de-632)).
 - **Aqui:** na inclinação do cap. 3, o bootstrap comum dá 0,0181, quase igual ao HC1 (0,0176) e o dobro do clássico (0,0086) ([cap. 5](notebooks/ch05_resampling.ipynb), seção 7.2).
+
+### Número de reamostragens (B), ruído de Monte Carlo e semente (*seed*)
+Com n observações, existem $n^n$ amostras bootstrap possíveis, contando a ordem (3³ = 27 com n = 3). A média sobre todas elas, com pesos iguais, é o bootstrap "ideal", sem ruído; contar a ordem é o que dá a cada combinação o peso certo (ABC sai de 6 jeitos, AAA de 1). Como $n^n$ é astronômico, sorteiam-se **B** amostras (algumas centenas a 10 mil), uma estimativa de Monte Carlo do bootstrap ideal.
+- **Ruído:** o erro do sorteio cai com $1/\sqrt{B}$: para reduzi-lo à metade, B precisa quadruplicar. O B necessário quase não depende de n, e sim do que se estima: algumas centenas bastam para um erro-padrão; intervalos por percentis, que dependem das caudas, pedem de 1.000 a 10.000. Aumentar B não reduz a incerteza de ter só n observações.
+- **Semente:** o gerador de números aleatórios produz uma sequência fixada pelo ponto de partida, a semente. Fixá-la (`np.random.default_rng(0)`) faz qualquer pessoa sortear as mesmas B amostras e chegar ao mesmo número. Trocar de semente até o resultado agradar é uma forma de *data snooping*; se o resultado muda muito com a semente, o B é pequeno demais.
 
 ### Bootstrap estacionário (*stationary bootstrap*)
 Variante do bootstrap por blocos em que o tamanho de cada bloco é sorteado (distribuição geométrica, com média L), o que deixa a estimativa menos sensível à escolha exata de L (Politis e Romano, 1994).
@@ -473,7 +500,7 @@ Para cada tamanho k, ajusta todos os modelos de mínimos quadrados com k das p f
 - **Aqui:** com 12 candidatas e o alvo de intensidade, o melhor modelo de 1 feature usa `media_30`, e o de 2, `media_30` e `amplitude`, nos dois ativos ([cap. 6](notebooks/ch06_model_selection.ipynb), seção 1).
 
 ### Seleção passo a passo (*stepwise selection*): para a frente e para trás (*forward*, *backward*)
-**Para a frente:** começa sem features e acrescenta, a cada passo, a que mais reduz o RSS. **Para trás:** começa com todas e tira, a cada passo, a que menos aumenta o RSS (exige mais observações que features). Avaliam cerca de $p^2/2$ modelos em vez de $2^p$, mas não garantem o melhor subconjunto: uma feature que entrou cedo nunca sai. As **abordagens híbridas** (*hybrid stepwise*) acrescentam features como a seleção para a frente, mas podem tirar, a cada passo, uma que deixou de ajudar.
+**Para a frente:** começa sem features e acrescenta, a cada passo, a que mais reduz o RSS. **Para trás:** começa com todas e tira, a cada passo, a que menos aumenta o RSS (exige mais observações que features). Avaliam cerca de $p^2/2$ modelos em vez de $2^p$ (exatamente $1 + p(p+1)/2$, contando o modelo vazio: 466 com p = 30, contra mais de 1 bilhão), mas não garantem o melhor subconjunto: uma feature que entrou cedo nunca sai. As **abordagens híbridas** (*hybrid stepwise*) acrescentam features como a seleção para a frente, mas podem tirar, a cada passo, uma que deixou de ajudar.
 - **Aqui:** com 45 candidatas, as duas chegam quase aos mesmos modelos; quando os conjuntos diferem, o RSS fica a menos de 0,6% um do outro.
 
 ### Cp, AIC, BIC e R² ajustado (*adjusted R²*)
@@ -491,6 +518,8 @@ A segunda família de métodos do cap. 6: usar todas as features, mas acrescenta
 
 ### Ridge (*ridge regression*)
 Mínimos quadrados com uma penalidade na soma dos coeficientes ao quadrado (norma ℓ2): minimiza $RSS + \lambda \sum_j \beta_j^2$. Encolhe todos os coeficientes em direção a zero, sem zerar nenhum; quanto maior o λ, menos variância e mais viés. Com features correlacionadas, divide o efeito entre elas. Exige features padronizadas, porque a penalidade soma coeficientes de unidades diferentes.
+- **Escala:** mínimos quadrados não dependem da unidade (passar uma feature de dólares para centavos divide o coeficiente por 100 e não muda nenhuma previsão). O ridge e o lasso dependem: em centavos, o coeficiente fica 100 vezes menor e o seu quadrado 10.000 vezes menor, a feature passa a ser quase não penalizada, e as previsões mudam.
+- **Viés, variância e erros conforme λ cresce a partir de 0:** a variância cai sempre; o viés² sobe sempre; o erro de teste cai e depois sobe, em U; o erro de treino sobe sempre (com λ = 0, mínimos quadrados já dão o menor RSS de treino possível); o erro irredutível não muda.
 - **Aqui:** com 12 mil minutos e 45 features, o ridge ganha pouco de mínimos quadrados na intensidade (19,3% contra 19,1% de R² no teste no WDO); na direção, praticamente zera os coeficientes.
 
 ### Lasso (*least absolute shrinkage and selection operator*)
@@ -502,6 +531,11 @@ Mínimos quadrados com uma penalidade na soma dos valores absolutos dos coeficie
 
 ### Parâmetro de ajuste (*tuning parameter*, λ)
 O número que controla o tamanho da penalidade no ridge e no lasso: λ = 0 é mínimos quadrados; λ grande leva todos os coeficientes a zero (prever a média). É escolhido por validação cruzada.
+- **Leitura do gráfico de validação:** o λ escolhido é o de menor erro de validação cruzada. Ele costuma cair perto de onde os coeficientes começam a encolher, porque antes disso o modelo é praticamente mínimos quadrados e o erro fica plano, mas isso é consequência, não o critério.
+
+### Padrão do scikit-learn (`fit`, `predict`) e `GridSearchCV`
+Os modelos do scikit-learn separam três momentos: o **construtor** recebe só os hiperparâmetros (`M = Ridge(alpha=2)`), o **`fit`** recebe os dados de treino (`M.fit(X, y)`) e o **`predict`** recebe os dados a prever, sempre explícitos (`M.predict(X)`, mesmo que sejam os do treino). O `GridSearchCV` automatiza a validação cruzada de uma grade de hiperparâmetros: `GridSearchCV(modelo, param_grid={'alpha': [...]}, cv=5).fit(X, y)` ajusta k vezes cada candidato, escolhe o de melhor score médio e, por padrão (`refit=True`), reajusta-o com todos os dados.
+- **Onde fica o resultado:** `best_estimator_` (o modelo final, já ajustado), `best_params_` (os hiperparâmetros vencedores), `best_score_` (o score médio de validação dele) e `cv_results_` (a tabela de todos). O sublinhado no fim indica atributos que só existem depois do `fit`.
 
 ### Interpretação bayesiana do ridge e do lasso (*Bayesian interpretation*)
 O ridge é a estimativa mais provável dos coeficientes quando, antes de ver os dados, cada um tem distribuição normal em torno de zero; o lasso, quando tem distribuição de Laplace, com pico em zero, o que explica por que ele zera coeficientes.
@@ -521,6 +555,32 @@ Como o PCR, regressa y em M combinações das features, mas escolhe cada direç�
 ### Alta dimensão (*high-dimensional data*, p ≥ n)
 Quando o número de features chega perto do número de observações, mínimos quadrados ajusta o treino perfeitamente e prevê mal; com p > n, nem tem solução única. Cp, AIC, BIC e R² ajustado deixam de funcionar, porque $\hat\sigma^2$ vai a zero. Ridge e lasso continuam funcionando, mas cada feature inútil a mais piora um pouco a previsão.
 - **Aqui:** com 3 pregões (~1.700 minutos) e colunas de ruído, mínimos quadrados chega a 99,95% de R² no treino e −3.478% no teste (WDO); o lasso, com 4.045 features, deixa entrar no máximo 5 colunas de ruído ([cap. 6](notebooks/ch06_model_selection.ipynb), seção 7).
+
+---
+
+## Modelos não lineares (ISLP cap. 7)
+
+### Linear nos coeficientes (*linear in the parameters*) e funções de base (*basis functions*)
+Um modelo pode ser não linear nas variáveis e continuar sendo ajustado por mínimos quadrados, desde que seja **linear nos coeficientes**: $y = \beta_0 + \beta_1 b_1(X) + \dots + \beta_K b_K(X) + \varepsilon$, em que as $b_k$ são **funções de base** fixas, escolhidas antes (potências de X, faixas de X, bases de spline). Termos polinomiais, funções degrau, splines e interações capturam efeitos não lineares desse jeito; uma combinação linear qualquer das variáveis, não, porque continua linear.
+
+### Regressão polinomial (*polynomial regression*)
+Acrescenta $X^2, X^3, \dots, X^d$ como features. O grau d mede a complexidade e é escolhido por validação cruzada; graus acima de 3 ou 4 tendem a oscilar demais, sobretudo nas pontas de X. No exemplo do livro (consumo × potência, base Auto), o erro cai muito do grau 1 para o 2 e quase não muda depois.
+
+### Funções degrau (*step functions*)
+Cortam X em faixas nos pontos $c_1 < \dots < c_K$ e ajustam uma constante em cada faixa: na prática, dummies de faixa. Não impõem uma forma global, mas dão saltos nos cortes (dois valores de X quase iguais podem receber previsões bem diferentes) e ignoram a tendência dentro de cada faixa.
+
+### Polinômios por partes e splines (*piecewise polynomials*, *splines*)
+Um **polinômio por partes** ajusta um polinômio diferente em cada região de X, separadas por **nós** (*knots*). Uma **spline** é um polinômio por partes com a restrição de que as partes se emendem suavemente nos nós: na **spline cúbica**, a função e suas 1ª e 2ª derivadas são contínuas. Toda spline é uma função definida por partes; a função degrau é o caso de grau zero sem a continuidade.
+- **Graus de liberdade:** uma spline cúbica com K nós tem K + 4 (uma de grau d tem K + d + 1). Os nós costumam ir em quantis de X, e o número deles é escolhido por validação cruzada.
+- **Spline natural** (*natural spline*): restrita a ser linear além dos nós extremos, o que reduz a variância nas pontas, onde há poucos dados.
+
+### Base de uma spline linear e base truncada (*truncated power basis*)
+A spline linear com um nó em t é um par de retas que se encontram em t sem salto. Uma base é $1,\ x,\ (x - t)_+$, em que $(x - t)_+ = (x - t)\cdot 1\{x > t\}$ é uma "rampa" que liga em t e permite mudar a inclinação. Bases equivalentes geram o mesmo espaço: $1,\ x,\ (x - t)\cdot 1\{x \le t\}$ (a rampa do outro lado) ou $1,\ (x - t)\cdot 1\{x \le t\},\ (x - t)\cdot 1\{x > t\}$, porque as duas rampas somam $x - t$. Indicadoras como $1\{x > t\}$ não servem: geram saltos em t.
+
+### Modelo aditivo generalizado (*generalized additive model*, GAM) e *backfitting*
+Soma funções não lineares de cada variável: $y = \beta_0 + f_1(X_1) + \dots + f_p(X_p) + \varepsilon$. Cada $f_j$ pode ser uma spline, um polinômio ou uma função degrau; com bases fixas, o GAM é uma regressão linear grande. Mantém a interpretação de "efeito de cada variável", mas não captura interações, a menos que elas sejam incluídas.
+- **Backfitting:** ajusta cada $f_j$ nos resíduos das outras, em ciclos, até estabilizar; converge para o ajuste conjunto.
+- **Uma passada só não basta:** ajustar $f_1$, depois $f_2$ nos resíduos e somar não dá, em geral, o ajuste conjunto, **mesmo que X₁ e X₂ não sejam correlacionados**. Seria preciso que as colunas das bases fossem ortogonais na amostra, e correlação zero não garante isso: correlação mede só relação linear (com X₁ simétrica em torno de zero, X₂ = X₁² tem correlação zero com X₁, mas a base de X₁ reproduz X₂), e numa amostra finita a correlação nunca é exatamente zero.
 
 ---
 
