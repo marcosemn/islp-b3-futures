@@ -163,6 +163,10 @@ A probabilidade de ver um beta pelo menos tão longe de zero quanto o estimado *
 - **Limitação:** o p-valor não é a probabilidade de o efeito ser real, e nem diz se o efeito é grande. Com muitos testes, p < 0,05 aparece por acaso (ver testes múltiplos). Ele também herda os problemas do erro-padrão: com erros correlacionados, o p-valor comum sai pequeno demais, e por isso aqui ele vem dos erros HAC.
 - **Aqui:** as tabelas de regressão do [notebook 00](notebooks/00_exploracao_wdo_win.ipynb) mostram t e p-valor lado a lado.
 
+### Número de condição (*condition number*)
+A razão entre o maior e o menor valor singular de uma matriz. Mede o quanto erros pequenos, como os de arredondamento, podem ser ampliados ao resolver um sistema linear ou um problema de mínimos quadrados: com número de condição de $10^k$, perdem-se cerca de k dos ~16 dígitos de precisão das contas do computador. Colunas quase colineares, ou em escalas muito diferentes, aumentam o número.
+- **Aqui:** no [cap. 7](notebooks/ch07_beyond_linearity.ipynb) (seção 3), a base truncada da spline cúbica no horário tem número de condição de até 1,2 × 10⁹; a B-spline com os mesmos nós, no máximo 40.
+
 ### R²
 A fração da variação de Y explicada pelo modelo, de 0 a 1 quando medida nos próprios dados do ajuste (com intercepto). Na regressão simples, é a correlação entre X e Y ao quadrado. Em retornos de curto prazo, valores muito pequenos (como 0,1%) já são comuns, e mesmo assim podem ter valor econômico se forem estáveis.
 
@@ -579,8 +583,8 @@ O padrão típico de volume e volatilidade ao longo do pregão, que se repete de
 
 ### Relógio de referência e horário de verão (*daylight saving time*)
 O horário do dia pode ser medido em mais de um relógio. O pregão da B3 segue o horário de Brasília, mas parte da agitação vem de eventos marcados em Nova York: a divulgação de dados econômicos americanos (8h30 de lá) e a abertura da bolsa de ações (9h30 de lá). Como os EUA têm horário de verão e o Brasil não, a diferença entre os dois relógios muda duas vezes por ano: passa de 1 para 2 horas no primeiro domingo de novembro e volta no segundo domingo de março. Com isso, um evento de Nova York anda uma hora no relógio de Brasília.
-- **Armadilha:** um modelo com os dois relógios ao mesmo tempo só consegue separá-los pela mudança de horário, e a diferença entre eles vira uma dummy de período escondida. O modelo aprende o nível de agitação de cada período, não a forma do dia. Para comparar relógios, é preciso tirar o nível antes, por exemplo dividindo pela média do pregão.
-- **Aqui:** no [cap. 7](notebooks/ch07_beyond_linearity.ipynb) (seção 9), `minuto_ny` conta os minutos desde a abertura de Nova York. O pico do WIN ficava às 10h30 de Brasília até 30/10 e passou para as 11h30 depois de 01/11 (p-valor de 0,00001 num teste de permutação por pregão); o do WDO não se desloca. Na previsão, o relógio de Nova York sozinho piora o WIN, e os dois juntos empatam com o de Brasília: o dia também tem horários presos à B3.
+- **Armadilha:** um modelo com os dois relógios ao mesmo tempo só consegue separá-los pela mudança de horário, e a diferença entre eles vira uma dummy de período escondida. O modelo aprende o nível de agitação de cada período, não a forma do dia. Nenhum esquema de validação cruzada percebe a armadilha, porque, dentro do treino, a dummy acerta. Para comparar relógios, é preciso tirar o nível antes, por exemplo dividindo pela média do pregão.
+- **Aqui:** no [cap. 7](notebooks/ch07_beyond_linearity.ipynb) (seção 9), `minuto_ny` conta os minutos desde a abertura de Nova York. O pico do WIN ficava às 10h30 de Brasília até 30/10 e passou para as 11h30 depois de 01/11 (p-valor de 0,00001 num teste de permutação por pregão); o do WDO não se desloca. Na previsão, o relógio de Nova York sozinho piora o WIN, e acrescentá-lo ao de Brasília não melhora: há horários fixos no relógio de Brasília, como a abertura às 9h e a alta das 10h.
 
 ### Sazonalidade multiplicativa e fator de sazonalidade (*multiplicative seasonality*, *intraday periodicity*)
 Tratar o padrão do dia como um fator que **multiplica** o nível de volatilidade, em vez de se somar a ele: volatilidade do minuto = nível do dia × fator do horário, com o fator de média 1 (Andersen e Bollerslev, 1997). Na prática, estima-se o fator com a volatilidade de cada minuto relativa à do seu dia; divide-se a série por ele (**dessazonalização**, *deseasonalization*); modela-se a série dessazonalizada (por exemplo, com um HAR); e multiplica-se a previsão pelo fator dos minutos seguintes. Curvas desse tipo, de volume e de volatilidade ao longo do dia, também são usadas para distribuir ordens grandes ao longo do pregão.
@@ -595,7 +599,7 @@ Acrescenta $X^2, X^3, \dots, X^d$ como features. Na prática, usam-se **polinôm
 
 ### Bandas de confiança pontuais (*pointwise confidence bands*)
 Para cada valor $x_0$, o intervalo de 95% da curva ajustada: $\hat f(x_0) \pm 1{,}96\,\sqrt{\ell_0^\top \hat C \ell_0}$, com $\ell_0$ a base avaliada em $x_0$ e $\hat C$ a covariância dos coeficientes. "Pontuais" porque cada ponto tem a sua banda; não é uma faixa que contenha a curva inteira com 95%.
-- **Aqui:** na curva do horário, a banda por bootstrap de pregões é 3,9 vezes mais larga que a da fórmula clássica, e a HAC, 1,4 vez.
+- **Aqui:** na curva do horário, a banda por bootstrap de pregões é 3,9 vezes mais larga que a da fórmula clássica, e a HAC, 1,4 (WDO) e 1,5 (WIN) vez.
 
 ### Funções degrau (*step functions*)
 Cortam X em faixas nos pontos $c_1 < \dots < c_K$ e ajustam uma constante em cada faixa: na prática, dummies de faixa. Não impõem uma forma global, mas dão saltos nos cortes (dois valores de X quase iguais podem receber previsões bem diferentes), ignoram a tendência dentro de cada faixa, e os cortes precisam ser escolhidos.
@@ -606,6 +610,8 @@ Um **polinômio por partes** ajusta um polinômio diferente em cada região de X
 
 ### Base de uma spline linear e base truncada (*truncated power basis*)
 A spline linear com um nó em t é um par de retas que se encontram em t sem salto. Uma base é $1,\ x,\ (x - t)_+$, em que $(x - t)_+ = (x - t)\cdot 1\{x > t\}$ é uma "rampa" que liga em t e permite mudar a inclinação. Bases equivalentes geram o mesmo espaço: $1,\ x,\ (x - t)\cdot 1\{x \le t\}$ (a rampa do outro lado) ou $1,\ (x - t)\cdot 1\{x \le t\},\ (x - t)\cdot 1\{x > t\}$, porque as duas rampas somam $x - t$. Indicadoras como $1\{x > t\}$ não servem: geram saltos em t.
+- **Na spline cúbica** (7.4.3), a base truncada é $x, x^2, x^3$ e uma função $(x - \xi_k)^3_+$ por nó. Os pacotes usam a base **B-spline**, que gera as mesmas curvas com contas mais estáveis (ver [número de condição](#número-de-condição-condition-number)).
+- **Aqui:** no [cap. 7](notebooks/ch07_beyond_linearity.ipynb) (seção 3), a base truncada cúbica com os nós da B-spline do ISLP dá as mesmas previsões no horário (diferença de no máximo 10⁻⁸ bp), mas com número de condição de até 1,2 × 10⁹, contra no máximo 40 da B-spline.
 
 ### Spline cúbica (*cubic spline*, *regression spline*)
 Polinômio cúbico por partes com a função e suas 1ª e 2ª derivadas contínuas nos nós. Com K nós, tem K + 4 graus de liberdade (uma spline de grau d tem K + d + 1). Flexível no meio, mas pode oscilar nas pontas.
@@ -619,18 +625,22 @@ A função que minimiza $\sum_i (y_i - g(x_i))^2 + \lambda \int g''(t)^2 dt$: o 
 - **Aqui:** na amplitude, a validação cruzada escolhe 3 graus de liberdade efetivos, quase uma reta.
 
 ### Validação cruzada generalizada (*generalized cross-validation*, GCV)
-Uma aproximação do LOOCV calculada no próprio ajuste, a partir dos resíduos e dos graus de liberdade efetivos, sem reajustar o modelo. É o atalho usual para escolher o λ de splines suavizadas e GAMs.
-- **Aqui:** o GCV escolhe curvas flexíveis demais: 16 a 17 graus de liberdade na spline suavizada, com metade do R² no teste, e o menor λ possível no GAM, com previsões negativas para um \|retorno\| ([cap. 7](notebooks/ch07_beyond_linearity.ipynb), seções 4 e 6).
+Uma aproximação do LOOCV calculada no próprio ajuste, a partir dos resíduos e dos graus de liberdade efetivos, sem reajustar o modelo. É o atalho usual para escolher o λ de splines suavizadas e GAMs. Na spline suavizada, o próprio LOOCV tem fórmula fechada, $\sum_i [(y_i - \hat g(x_i))/(1 - S_{ii})]^2$, com $S$ a matriz que leva y às previsões; a GCV troca cada $S_{ii}$ pela média deles. As duas supõem observações independentes.
+- **Aqui:** o GCV escolhe curvas flexíveis demais: 16 a 17 graus de liberdade na spline suavizada, com metade do R² no teste, e o menor λ da grade no GAM, com previsões negativas para um \|retorno\| ([cap. 7](notebooks/ch07_beyond_linearity.ipynb), seções 4 e 6).
 
 ### Regressão local (*local regression*, loess)
-Estima a curva em cada ponto $x_0$ com uma regressão ponderada só nos vizinhos: a fração s dos pontos mais próximos (o **span**), com pesos que caem com a distância. Span pequeno, curva flexível; span grande, curva quase global.
+Estima a curva em cada ponto $x_0$ com uma regressão ponderada só nos vizinhos: a fração s dos pontos mais próximos (o **span**), com pesos que caem com a distância. Span pequeno, curva flexível; span grande, curva quase global. Com muitas features, os vizinhos ficam longe (a maldição da dimensionalidade do cap. 2); o livro sugere usá-la com no máximo 3 ou 4.
 - **Aqui:** na amplitude, a validação cruzada escolhe o maior span testado (80% dos minutos).
 
 ### Modelo aditivo generalizado (*generalized additive model*, GAM) e *backfitting*
 Soma funções não lineares de cada variável: $y = \beta_0 + f_1(X_1) + \dots + f_p(X_p) + \varepsilon$. Cada $f_j$ é um **efeito parcial** (*partial effect*), lido mantendo as outras variáveis fixas, e pode ser uma spline, um polinômio ou uma função degrau; com bases fixas (splines naturais, por exemplo), o GAM é uma regressão linear grande. Mantém a interpretação de "efeito de cada variável", mas não captura interações, a menos que elas sejam incluídas. O **GAM logístico** faz o mesmo com o log da chance.
-- **Backfitting:** com splines suavizadas, o livro ajusta cada $f_j$ nos resíduos das outras, em ciclos, até estabilizar; converge para o ajuste conjunto.
+- **Backfitting:** com splines suavizadas, o livro ajusta cada $f_j$ nos resíduos das outras, em ciclos, até estabilizar; converge para o ajuste conjunto, mais devagar quando as variáveis são muito correlacionadas.
 - **Uma passada só não basta:** ajustar $f_1$, depois $f_2$ nos resíduos e somar não dá, em geral, o ajuste conjunto, **mesmo que X₁ e X₂ não sejam correlacionados**. Seria preciso que as colunas das bases fossem ortogonais na amostra, e correlação zero não garante isso: correlação mede só relação linear (com X₁ simétrica em torno de zero, X₂ = X₁² tem correlação zero com X₁, mas a base de X₁ reproduz X₂), e numa amostra finita a correlação nunca é exatamente zero.
-- **Aqui:** com a amplitude e o horário, o GAM não passa o HAR da amplitude linear no 1 minuto; no WIN, o horário curvo ganha cada vez mais com o horizonte (+6,9 pontos de R² em 30 minutos). No GAM logístico, as curvas melhoram o log-loss, não a AUC.
+- **Aqui:** com a amplitude e o horário, o GAM não passa o HAR da amplitude linear no 1 minuto; no WIN, o horário curvo ganha cada vez mais com o horizonte (+6,9 pontos de R² em 30 minutos). No GAM logístico, as curvas melhoram o log-loss, não a AUC. Uma passada só de backfitting dá R² no treino de 18,3% contra 22,4% do ajuste conjunto no WDO; com 200 ciclos, a diferença some.
+
+### Modelo de coeficiente variável (*varying coefficient model*)
+Um modelo em que o coeficiente de uma feature muda suavemente com outra variável, como o horário: $y = \beta_0(t) + \beta_1(t)\,x_1 + \dots + \varepsilon$, com cada $\beta_j(t)$ uma spline em t. É local na variável t e global nas outras (7.6), e é uma forma de pôr interações num GAM (7.7.1). Ajusta-se por mínimos quadrados, multiplicando cada feature pelas colunas da base de t. A sazonalidade multiplicativa é um caso particular, em que todos os coeficientes mudam na mesma proporção.
+- **Aqui:** no [cap. 7](notebooks/ch07_beyond_linearity.ipynb) (seção 6), deixar os pesos do HAR da amplitude variarem com o horário não melhora a previsão: a validação por blocos prefere a versão somada, e, no teste, a diferença fica em no máximo 0,8 erro-padrão.
 
 ---
 
