@@ -32,7 +32,7 @@ Porque, onde há ganho (WIN agitado e WDO extremo), ele está na calibração, n
 2. **Toda escolha de flexibilidade usa só o treino**, com três esquemas de validação cruzada: 10-fold com minutos sorteados (o do livro), 5-fold com blocos de pregões (o recomendado) e walk-forward a partir do 11º pregão. A regressão local, por custo, usa só os dois primeiros. Em cada fold, a base (nós nos quantis, escala) é ajustada no pedaço de ajuste.
 3. **O R² de validação é a média do R² de cada fold**, como no cap. 6.
 4. **As bases vêm do pacote do livro:** polinômios ortogonais, splines cúbicas e naturais do `ISLP`; splines suavizadas do `pygam` (25 funções de base com penalidade na segunda derivada, uma aproximação da spline suavizada exata, como no lab); regressão local do `lowess`, sem iterações robustas.
-5. **Na spline suavizada, o λ de cada número de graus de liberdade é calibrado uma vez, no treino inteiro**, e usado igual em todos os folds.
+5. **Na spline suavizada, o λ de cada número de graus de liberdade é calibrado uma vez, no treino inteiro**, e usado igual em todos os folds. A grade vai de 2 graus de liberdade (λ = ∞, a reta) a 16. A flexibilidade é reportada em graus de liberdade efetivos, porque λ não tem escala própria (A3).
 6. **No GAM com splines naturais, todos os termos têm o mesmo número de graus de liberdade**, escolhido por validação cruzada. O teste de não linearidade separa, em cada spline, a parte que não é reta.
 7. **Erros-padrão:** as bandas e os testes aparecem com a fórmula clássica (a do livro), com HAC e, nas bandas, com bootstrap por pregões; as diferenças no teste, com bootstrap por pregões do teste.
 8. **O relógio de Nova York** é calculado a partir do horário de Brasília com o fuso `America/New_York` (`minuto_ny`, em `src/dataset.py`): a abertura de Nova York caiu às 10h30 de Brasília até 30/10 e às 11h30 a partir de 03/11. No treino, são 9 pregões no primeiro período e 13 no segundo; o teste todo é do segundo. As descrições da seção 9 usam a agitação relativa ao pregão (o \|retorno\| seguinte dividido pela média do pregão) e deixam 26/10 de fora.
@@ -60,9 +60,10 @@ Porque, onde há ganho (WIN agitado e WDO extremo), ele está na calibração, n
 ![O horário: polinômio, degraus e spline natural](../figures/ch07_horario.png)
 
 ### A3. A amplitude: polinômio, splines, spline suavizada e regressão local (notebook, seções 3 a 5)
-- **A relação é quase uma reta:** R² no teste de 12,1% (WDO) e 12,2% (WIN) com a reta, e de 12,7% a 12,8% (WDO) e 12,1% a 12,2% (WIN) com as curvas escolhidas por blocos de pregões. A spline suavizada escolhida por validação cruzada fica com 3 graus de liberdade efetivos (o mínimo da grade), e a regressão local, com o maior span (80% dos minutos): as duas ficam na opção mais próxima de uma reta.
+- **A relação é quase uma reta:** R² no teste de 12,1% (WDO) e 12,2% (WIN) com a reta, e de 12,7% a 12,8% (WDO) e 12,1% a 12,2% (WIN) com as curvas escolhidas por blocos de pregões. Na spline suavizada, a validação cruzada escolhe a própria reta (λ = ∞) nos três esquemas do WDO e com minutos sorteados e blocos no WIN; só o walk-forward do WIN fica com 8 graus de liberdade (λ = 10,4). A regressão local fica com o maior span (80% dos minutos).
 - **O polinômio explode nas pontas:** no WIN, o grau 8 escolhido pelo walk-forward tem R² de −449,9% no teste. A spline natural, que vira reta além dos nós extremos, fica entre 12,1% e 12,7% em todos os esquemas.
-- **O GCV escolhe curvas flexíveis demais:** na spline suavizada, 17,0 (WDO) e 16,2 (WIN) graus de liberdade efetivos, com R² no teste de 6,0% e 6,7%, metade do da validação cruzada.
+- **O GCV escolhe curvas flexíveis demais:** na spline suavizada, λ de 0,0010 (WDO, o menor da grade) e 0,0036 (WIN), ou seja, 17,0 e 16,2 graus de liberdade efetivos, com R² no teste de 6,0% e 6,7%, metade do da reta escolhida pela validação cruzada.
+- **O λ não tem escala própria:** no `pygam`, ele não depende das unidades (no WDO, o λ de 3 graus de liberdade, 3.409, dá os mesmos 3,00 com a amplitude em porcentagem), mas depende do número de minutos (2,78 com só a primeira metade do treino). Por isso a flexibilidade aparece em graus de liberdade.
 
 ![A amplitude: polinômio, spline cúbica e spline natural com 8 graus de liberdade](../figures/ch07_amplitude.png)
 
@@ -116,7 +117,7 @@ Porque, onde há ganho (WIN agitado e WDO extremo), ele está na calibração, n
 | A2 | Funções degrau | dummies de intervalo: as faixas do cap. 3 e k = 2 a 30 intervalos nos quantis do pedaço de ajuste |
 | A2 | Base truncada | $x, x^2, x^3$ e $(x - \xi)^3_+$ nos nós internos da `BSpline` do ISLP; número de condição por `numpy.linalg.cond` |
 | A2, A3 | Splines cúbica e natural | `ISLP.transforms.BSpline` e `NaturalSpline`, nós nos quantis, 2 a 12 graus de liberdade |
-| A3 | Spline suavizada | `pygam.LinearGAM` com um termo `s` de 25 funções; λ para 3 a 16 graus de liberdade efetivos (`ISLP.pygam.degrees_of_freedom`, busca em escala log); GCV pelo `gridsearch` |
+| A3 | Spline suavizada | `pygam.LinearGAM` com um termo `s` de 25 funções; λ para 3 a 16 graus de liberdade efetivos (`ISLP.pygam.degrees_of_freedom`, busca em escala log) e λ = ∞ (a reta de mínimos quadrados, 2 graus de liberdade); GCV pelo `gridsearch` |
 | A3 | Regressão local | `statsmodels` `lowess` linear, sem iterações robustas, span de 2% a 80%; previsão por interpolação da curva de ajuste |
 | A4 | GAM | splines naturais por termo e mínimos quadrados (2 a 8 graus de liberdade por termo); `pygam` com λ pela GCV; não linearidade por teste de Wald na parte da spline ortogonal à reta |
 | A4 | Backfitting e interação | backfitting nos resíduos parciais, com as bases de spline natural centradas, até 200 ciclos; interação: cada feature do HAR da amplitude vezes uma spline natural do minuto (2 a 6 graus de liberdade), somada à versão aditiva |

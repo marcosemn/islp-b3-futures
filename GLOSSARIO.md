@@ -621,8 +621,9 @@ Spline cúbica restrita a ser linear antes do primeiro nó e depois do último. 
 - **Aqui:** na amplitude, a spline natural fica entre 12,1% e 12,7% de R² no teste em todos os esquemas, enquanto o polinômio dispara ([cap. 7](notebooks/ch07_beyond_linearity.ipynb), seção 3).
 
 ### Spline suavizada e graus de liberdade efetivos (*smoothing spline*, *effective degrees of freedom*)
-A função que minimiza $\sum_i (y_i - g(x_i))^2 + \lambda \int g''(t)^2 dt$: o ajuste aos dados menos uma cobrança pela curvatura. A solução é uma spline natural com nós em todos os valores de x, encolhida pela penalidade. A flexibilidade se mede pelos **graus de liberdade efetivos**, o traço da matriz que leva y às previsões: 2 é a reta, n é interpolar os dados.
-- **Aqui:** na amplitude, a validação cruzada escolhe 3 graus de liberdade efetivos, quase uma reta.
+A função que minimiza $\sum_i (y_i - g(x_i))^2 + \lambda \int g''(t)^2 dt$: o ajuste aos dados menos uma cobrança pela curvatura. A solução é uma spline natural com nós em todos os valores de x, encolhida pela penalidade. A flexibilidade se mede pelos **graus de liberdade efetivos**, o traço da matriz que leva y às previsões: 2 é a reta (λ = ∞), n é interpolar os dados (λ = 0).
+- **Por que graus de liberdade, e não λ:** o número λ não tem escala própria. Na versão exata, depende da unidade de x; no `pygam`, que penaliza as diferenças entre coeficientes vizinhos da base, não depende das unidades, mas depende do número de observações e do número de funções de base.
+- **Aqui:** na amplitude, a validação cruzada por blocos escolhe a própria reta (λ = ∞), e o GCV, λ de 0,0010 (WDO) e 0,0036 (WIN), com 17 e 16 graus de liberdade ([cap. 7](notebooks/ch07_beyond_linearity.ipynb), seção 4).
 
 ### Validação cruzada generalizada (*generalized cross-validation*, GCV)
 Uma aproximação do LOOCV calculada no próprio ajuste, a partir dos resíduos e dos graus de liberdade efetivos, sem reajustar o modelo. É o atalho usual para escolher o λ de splines suavizadas e GAMs. Na spline suavizada, o próprio LOOCV tem fórmula fechada, $\sum_i [(y_i - \hat g(x_i))/(1 - S_{ii})]^2$, com $S$ a matriz que leva y às previsões; a GCV troca cada $S_{ii}$ pela média deles. As duas supõem observações independentes.
