@@ -717,7 +717,7 @@ O bagging com um sorteio a mais: a cada divisão de cada árvore, só m preditor
 - **Escolha de m:** o ponto de partida usual é m ≈ √p na classificação e m ≈ p/3 na regressão. Um m pequeno ajuda quando há muitos preditores correlacionados. Dá para ajustar m pelo [erro out-of-bag](#erro-out-of-bag-out-of-bag-error).
 - **B:** como no bagging, aumentar B não causa overfitting.
 - **No scikit-learn:** m é `max_features` e B é `n_estimators`. O padrão do `RandomForestClassifier` é `"sqrt"`; o do `RandomForestRegressor` é usar todas as colunas, ou seja, sem mexer em `max_features`, ele faz bagging.
-- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seções 4 e 8), a floresta com m = √p ≈ 6 e folhas de 20 minutos, escolhida por blocos no WDO, ganha 0,78 ponto de R² do HAR da amplitude no teste (2,1 erros-padrão); no WIN, os blocos escolhem m = p/3 e folhas de 50, que empata com o HAR. O tamanho das folhas importa mais que m.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seções 4 e 8), a floresta com m = √p ≈ 6 e folhas de 20 minutos, escolhida por blocos no WDO, ganha 0,78 ponto de R² do HAR da amplitude no teste (2,1 erros-padrão); no WIN, os blocos escolhem m = p/3 e folhas de 50, que empata com o HAR. O tamanho das folhas importa mais que m, e folhas de 100 e 200 minutos já pioram.
 
 ### Boosting
 Em vez de árvores independentes, árvores em sequência: cada árvore nova é ajustada aos resíduos do modelo atual e entra na soma encolhida por λ. O algoritmo do livro, para regressão: começa com $\hat f(x) = 0$ e $r_i = y_i$; para b = 1, …, B, ajusta uma árvore $\hat f^b$ com d divisões aos dados (X, r), faz $\hat f \leftarrow \hat f + \lambda \hat f^b$ e $r_i \leftarrow r_i - \lambda \hat f^b(x_i)$; no fim, $\hat f(x) = \sum_b \lambda \hat f^b(x)$. Não usa amostras bootstrap. A ideia é aprender devagar: cada árvore, pequena, melhora o modelo onde ele ainda erra.
@@ -741,6 +741,10 @@ O número d de divisões de cada árvore do boosting controla a complexidade do 
 A generalização do boosting para qualquer função de perda derivável: cada árvore nova é ajustada ao gradiente negativo da perda em relação à previsão atual. Com o erro quadrático, ½(y − ŷ)², o gradiente negativo é y − ŷ, o próprio resíduo, e volta-se ao algoritmo do livro. Com a log-loss, faz-se classificação; com a perda absoluta ou a de Huber, regressão robusta a outliers; com a perda quantílica, regressão de quantis. É um gradiente descendente no espaço das funções, em que cada passo é uma árvore (Friedman, 2001).
 - **No scikit-learn:** `GradientBoostingRegressor` e `GradientBoostingClassifier`, e as versões por histograma, bem mais rápidas em bases grandes, `HistGradientBoostingRegressor` e `HistGradientBoostingClassifier`.
 - **Aqui:** o [cap. 8](notebooks/ch08_tree_based.ipynb) usa o `HistGradientBoostingRegressor`, bem mais rápido que o `GradientBoostingRegressor` do lab com os 12 mil minutos do treino.
+
+### Perda gama e QLIKE (*gamma deviance*)
+A perda gama compara uma previsão μ > 0 com um alvo y > 0 por $2[\log(\mu/y) + y/\mu - 1]$. Aplicada ao quadrado do alvo, $y = \sigma^2$, com μ = f a variância prevista, ela vale $2(\log f + \sigma^2/f) - 2\log\sigma^2 - 2$: a [QLIKE](#qlike-e-funções-de-perda-robustas-robust-loss-functions) mais termos que só dependem do alvo. Minimizar uma é minimizar a outra, então um boosting com `loss="gamma"` no quadrado da volatilidade é treinado para a própria QLIKE e prevê a variância direto, sem transformar o alvo. A perda exige alvo positivo, e os zeros precisam de um piso.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 12), o boosting com perda gama reduz a QLIKE do HAR da amplitude em 5 minutos nos dois ativos (3,0 e 3,6 erros-padrão). No 1 minuto do WDO, em que 11,1% dos minutos do teste não têm movimento, ele aprende a prever volatilidade quase nula: a QLIKE cai muito (14 erros-padrão), e o R² também (12,7%).
 
 ### Parada antecipada (*early stopping*)
 Um jeito de escolher B no boosting num ajuste só: separa-se um conjunto de validação, acompanha-se o erro nele a cada árvore nova e para-se quando ele não melhora por um número fixo de rodadas (por exemplo, 50), ficando com o melhor B. Em séries temporais, a validação deve vir depois do treino no tempo. No XGBoost, `early_stopping_rounds`; nos `HistGradientBoosting*`, `early_stopping` e `n_iter_no_change`.
@@ -780,6 +784,14 @@ O resumo do livro (seção 8.2.5):
 - **Em comum:** por serem feitos de árvores, não precisam de [padronização](#padronização-standardization) (trocar x por uma transformação crescente dele, como o log, não muda as divisões possíveis), captam interações e não linearidades sem que seja preciso especificá-las e ganham em previsão o que perdem em interpretação.
 - **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 8), com folhas grandes, os quatro conjuntos ficam a menos de 1 ponto de R² do HAR da amplitude linear no teste; dia a dia, a floresta e o boosting não ganham dele de forma clara.
 
+### Curva de aprendizado (*learning curve*)
+O desempenho fora da amostra conforme o tamanho do treino. Um modelo flexível, com muitos parâmetros ou muitas features, tem variância alta com poucos dados e melhora mais conforme a amostra cresce; um modelo simples chega logo ao seu limite e depois quase não muda. O ponto em que as curvas se cruzam diz de quantos dados o modelo flexível precisa para compensar. Em séries temporais, o treino é a janela dos períodos imediatamente anteriores, e uma janela maior também traz regimes mais antigos: a curva mistura mais dados com dados menos parecidos com o presente.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 13), de 5 para 22 pregões de treino, a vantagem da floresta sobre o HAR da amplitude vai de −0,95 a 0,00 ponto de R² no WIN e de −0,29 a +0,50 no WDO: as árvores melhoram com mais dados, mas ainda não passam o HAR com folga.
+
+### Árvores nos resíduos de um modelo linear (*residual fitting*; modelo híbrido)
+Ajustar primeiro um modelo linear e depois árvores (uma floresta ou um boosting) nos resíduos dele; a previsão é a soma das duas partes. A reta fica com o modelo linear, que a descreve com poucos parâmetros, e as árvores ficam com o que sobra (limiares, curvas e interações), que elas captam sem especificação. Começar o boosting pela previsão do modelo linear é a mesma ideia. Na validação cruzada, o modelo linear é refeito em cada fold, para não vazar informação.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 14), a floresta nos resíduos do HAR da amplitude ganha dele em 9 de 10 pregões no 1 minuto do WDO (5,4 erros-padrão) e em todos os 10 nos horizontes do WIN (+7,4 pontos de R² em 30 minutos), onde empata com o horário curvo do cap. 7.
+
 ---
 
 ## Validação de modelos
@@ -795,6 +807,7 @@ O comportamento do mercado muda ao longo do tempo (volatilidade, volume, correla
 ### QLIKE e funções de perda robustas (*robust loss functions*)
 Em previsão de volatilidade, o alvo observado (um retorno ao quadrado, uma volatilidade realizada) é só uma medida ruidosa da volatilidade verdadeira. Patton (2011) mostra que, nessa situação, só algumas funções de perda ordenam as previsões corretamente: o erro quadrático na escala da **variância** e a **QLIKE**, $L = \log f + \hat\sigma^2/f$, com f a previsão da variância e $\hat\sigma^2$ a variância realizada. O erro quadrático na escala da volatilidade, que é o do R² deste estudo, não tem essa garantia. A QLIKE mede o erro relativo, então um período calmo pesa tanto quanto um agitado, e pune mais prever volatilidade baixa demais do que alta demais.
 - **Aqui:** no [cap. 6](notebooks/ch06_model_selection.ipynb) (seção 11), o HAR da amplitude ganha do HAR em QLIKE em todos os horizontes; com 30 minutos no WIN, os modelos com 45 features ganham do HAR em R² e perdem em QLIKE, mas nenhuma das duas diferenças passa de 2 erros-padrão.
+- **No [cap. 8](notebooks/ch08_tree_based.ipynb)** (seção 12): nos horizontes, a perda de 16,5 pontos de R² do boosting no WIN em 30 minutos vira uma diferença de QLIKE de 0,7 erro-padrão. No 1 minuto, os minutos sem movimento (11,1% no WDO) dominam a QLIKE, porque, para eles, ela é só log f, e a régua chega a inverter vereditos.
 
 ### Validação *walk-forward*
 Treinar com o passado e testar no período seguinte, avançando a janela no tempo. É a forma correta de validar em séries temporais. O k-fold aleatório mistura passado e futuro e vaza informação (cap. 5 do ISLP). Com **janela expansiva**, o treino acumula todo o passado; com **janela móvel**, só os últimos períodos.
