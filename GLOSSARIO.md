@@ -647,21 +647,50 @@ Um modelo em que o coeficiente de uma feature muda suavemente com outra variáve
 
 ## Métodos baseados em árvores (ISLP cap. 8)
 
+### Árvore de decisão (*decision tree*): regiões, nós e folhas (*internal nodes*, *terminal nodes*, *leaves*)
+Um modelo que divide o espaço das features em retângulos que não se sobrepõem, $R_1, \dots, R_J$, e prevê, para cada x, a média de y no retângulo em que ele cai (na regressão) ou a classe mais comum ali (na classificação). As divisões se desenham como uma árvore de cabeça para baixo: cada **nó interno** é uma pergunta do tipo "$x_j < s$?", os **galhos** ligam os nós, e as **folhas** (nós terminais) são as regiões, com a previsão de cada uma. Na regressão, as regiões são escolhidas para minimizar o RSS, $\sum_j \sum_{i \in R_j} (y_i - \hat y_{R_j})^2$, por [divisão binária recursiva](#algoritmo-guloso-greedy-algorithm); a árvore para de crescer quando as folhas ficam pequenas demais (um número mínimo de observações por folha).
+- **No scikit-learn:** `DecisionTreeRegressor` e `DecisionTreeClassifier`; `min_samples_leaf` é o mínimo de observações por folha, `max_leaf_nodes` limita o número de folhas, e `plot_tree` e `export_text` desenham a árvore.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 1), uma árvore com 6 folhas divide primeiro pelas médias recentes da amplitude e tem R² no teste de 17,3% (WDO) e 13,0% (WIN), abaixo do HAR da amplitude linear (19,4% e 16,4%).
+
 ### Algoritmo guloso (*greedy algorithm*)
 Um algoritmo que, a cada passo, faz a melhor escolha daquele momento, sem olhar para a frente e sem voltar atrás. É rápido, mas não garante o melhor resultado global: pode parar num ótimo local. As árvores crescem assim, por **divisão binária recursiva** (*recursive binary splitting*): em cada nó, testam-se todos os preditores e pontos de corte e fica-se com a divisão que mais reduz o RSS (ou o índice de Gini, na classificação) ali, sem considerar que uma divisão pior agora poderia abrir caminho para divisões melhores depois. Testar todas as árvores possíveis seria inviável.
 - **Consequência:** uma divisão que parece inútil pode ser seguida de outra muito boa. Se y depende de x₁ e x₂ em tabuleiro (positivo quando os dois têm o mesmo sinal), nenhuma divisão isolada em x₁ ou em x₂ reduz o erro, mas as duas juntas separam as classes perfeitamente. Por isso o livro não para de dividir quando o ganho fica pequeno: cresce uma árvore grande e depois a poda.
 - **Outros gulosos:** a [seleção passo a passo para a frente](#seleção-passo-a-passo-stepwise-selection-para-a-frente-e-para-trás-forward-backward), que acrescenta a feature que mais ajuda agora e nunca a tira, ao contrário da [seleção do melhor subconjunto](#seleção-do-melhor-subconjunto-best-subset-selection), que testa todas as combinações; e o [boosting](#boosting), que escolhe cada árvore dado o que já existe, sem rever as anteriores (o artigo do boosting por gradiente se chama *Greedy function approximation*, Friedman, 2001). O [BART](#bart-bayesian-additive-regression-trees) perturba e pode desfazer mudanças, o que o ajuda a sair de ótimos locais.
+
+### Poda por complexidade de custo (*cost complexity pruning*, *weakest link pruning*)
+Uma árvore grande se ajusta demais ao treino; uma pequena demais perde estrutura. O livro cresce uma árvore grande, $T_0$, e depois a poda: para cada α ≥ 0, escolhe a subárvore T de $T_0$ que minimiza
+$$\sum_{m=1}^{|T|} \sum_{i \in R_m} (y_i - \hat y_{R_m})^2 + \alpha |T|,$$
+em que |T| é o número de folhas. É a mesma ideia do [lasso](#lasso-least-absolute-shrinkage-and-selection-operator): o erro de ajuste mais uma cobrança pelo tamanho. Com α = 0, fica a árvore inteira; conforme α cresce, as subárvores encolhem até a raiz. Elas formam uma sequência encaixada, obtida podando, a cada passo, o **elo mais fraco**: o nó interno cuja remoção menos aumenta o RSS por folha retirada. O α se escolhe por validação cruzada e, no fim, poda-se a árvore do conjunto inteiro com ele (algoritmo 8.1 do livro).
+- **No scikit-learn:** `ccp_alpha` e `cost_complexity_pruning_path`. O α do scikit-learn é o do livro dividido pelo número de observações, porque o custo de cada folha é a impureza média vezes a fração das observações que caem nela.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 1), a árvore de 489 folhas do WDO, sem poda, tem R² de 1,9% no teste; podada por validação cruzada, fica com 11 folhas e 17,0%. No WIN, os blocos de pregões escolhem 2 folhas (6,6%), e os minutos sorteados, 12 (13,6%).
 
 ### Tamanho da árvore e a regra de um erro-padrão (*tree size*, *one-standard-error rule*)
 Na poda, a validação cruzada dá um erro para cada tamanho de árvore (número de folhas). Em vez de ficar com o tamanho de menor erro, a [regra de um erro-padrão](#regra-de-um-erro-padrão-one-standard-error-rule) fica com a menor árvore cujo erro está a até um erro-padrão do mínimo. Diferenças menores que isso são ruído da validação cruzada, e, entre árvores indistinguíveis, a menor é mais fácil de ler e varia menos de uma amostra para outra.
 - **Passo a passo:** (1) achar o tamanho com menor erro de validação cruzada; (2) somar a esse erro o seu erro-padrão, que é o topo da barra de erro; (3) escolher o menor tamanho cujo erro fica abaixo dessa linha.
 - **Exemplo do beisebol (Hitters, slides da aula):** o mínimo da validação cruzada está em 3 folhas (≈ 0,41), com a barra indo até ≈ 0,49. Com 2 folhas, o erro é ≈ 0,48, dentro da faixa, então a regra escolhe 2; com 1 folha (≈ 0,74), fica muito acima. O livro não aplica a regra nesse exemplo, só aponta o mínimo em 3.
 - **No scikit-learn:** o tamanho da árvore se controla por `max_leaf_nodes` ou pela poda por complexidade de custo, `ccp_alpha`; `cost_complexity_pruning_path` dá os valores de `ccp_alpha` a testar na validação cruzada.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 1), a regra escolhe a mesma árvore do mínimo em todos os casos: as árvores menores ficam mais de um erro-padrão abaixo.
+
+### Árvore de classificação (*classification tree*): índice de Gini, entropia e taxa de erro (*Gini index*, *entropy*, *classification error rate*)
+Como a árvore de regressão, mas cada folha prevê a classe mais comum entre as suas observações, e as frações de cada classe na folha servem de probabilidades. No lugar do RSS, três medidas de quão misturada está uma folha m, com $\hat p_{mk}$ a fração da classe k nela:
+- **Taxa de erro:** $E = 1 - \max_k \hat p_{mk}$, a fração das observações que não são da classe mais comum.
+- **Índice de Gini:** $G = \sum_k \hat p_{mk}(1 - \hat p_{mk})$, pequeno quando a folha é quase toda de uma classe (folha **pura**).
+- **Entropia:** $D = -\sum_k \hat p_{mk} \log \hat p_{mk}$, com o mesmo comportamento do Gini e valores parecidos.
+
+Para crescer a árvore, o livro usa o Gini ou a entropia, mais sensíveis à pureza: uma divisão pode deixar as duas folhas prevendo a mesma classe, sem mudar a taxa de erro, e ainda assim valer a pena, porque uma delas fica mais pura e a previsão ali, mais segura. Para podar, qualquer uma das três serve, e a taxa de erro é a preferida quando o objetivo é acertar a classe. No scikit-learn, `criterion="gini"` ou `"entropy"`.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 2), com o erro de classificação como critério de poda e blocos de pregões, sobra só a raiz no minuto extremo em três de quatro casos: com 5% de minutos extremos, quase nenhuma folha passa de 50%. Com o log-loss, as árvores têm de 5 a 12 folhas, e Gini e entropia dão árvores parecidas.
+
+### Árvores × modelos lineares (*trees versus linear models*): vantagens e desvantagens
+A regressão linear supõe $f(X) = \beta_0 + \sum_j \beta_j X_j$; a árvore, $f(X) = \sum_m c_m \cdot 1(X \in R_m)$, uma função em degraus. Se a relação verdadeira é perto de linear, o modelo linear ganha, porque a árvore precisa de muitos degraus para imitar uma reta; se ela é muito não linear, com interações e limiares, a árvore pode ganhar. A escolha se faz pelo erro de teste ou de validação cruzada (seção 8.1.3).
+- **Vantagens das árvores:** são fáceis de explicar, até mais que a regressão linear; lembram o jeito como as pessoas decidem; podem ser desenhadas; e usam features qualitativas sem dummies.
+- **Desvantagens:** costumam prever pior que outros métodos e não são robustas: uma pequena mudança nos dados pode mudar muito a árvore. Juntar muitas árvores ([bagging](#bagging-bootstrap-aggregation), [random forest](#random-forest-floresta-aleatória), [boosting](#boosting)) melhora muito a previsão, à custa da leitura.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 3), com só a amplitude, cuja relação com o \|retorno\| seguinte é quase linear, a árvore perde para a reta: 11,7% contra 12,1% no teste do WDO e 11,3% contra 12,2% no WIN.
 
 ### Bagging (*bootstrap aggregation*)
 Uma árvore crescida até o fim tem viés baixo e variância alta: duas metades dos mesmos dados podem dar árvores bem diferentes. O bagging sorteia B amostras [bootstrap](#bootstrap), cresce uma árvore profunda, sem poda, em cada uma e combina as B previsões: a média, na regressão; o voto da maioria ou a média das probabilidades, na classificação. Tirar a média de várias estimativas ruidosas reduz a variância sem mexer muito no viés. Serve para qualquer método, mas ajuda mais nos instáveis, como as árvores.
 - **B:** aumentar o número de árvores não causa [overfitting](#overfitting-sobreajuste); a partir de certo ponto, o erro só para de cair. Basta um B grande o bastante para o erro estabilizar (no livro, 100 já basta).
 - **Custo:** perde-se a leitura de uma árvore só, que dava para desenhar e explicar. A [importância das variáveis](#importância-das-variáveis-variable-importance) recupera parte disso.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 4), com árvores crescidas até o fim (folhas de 1 minuto), 200 árvores ainda não bastam, e o bagging perde 3,7 pontos de R² do HAR da amplitude no WDO; com folhas de 20 minutos, empata com ele.
 
 ### Voto da maioria × média das probabilidades (*majority vote* × *average probability*; *hard* × *soft voting*)
 Dois jeitos de juntar as previsões de vários classificadores numa classe só, como as árvores do [bagging](#bagging-bootstrap-aggregation), cada uma ajustada numa amostra bootstrap. No **voto da maioria**, cada modelo converte sua probabilidade em classe (corte de 0,5) e vota; vence a classe mais votada. A confiança se perde: 0,51 e 0,99 valem o mesmo voto. Na **média das probabilidades**, tira-se a média das probabilidades estimadas e só então se aplica o corte, de modo que um modelo convicto pesa mais que um indeciso.
@@ -672,19 +701,23 @@ Dois jeitos de juntar as previsões de vários classificadores numa classe só, 
 Cada árvore do bagging vê cerca de 2/3 das observações ([63,2%](#out-of-bag-e-a-fração-de-632)); o terço restante fica de fora dela. Para prever a observação i, usam-se só as árvores em que ela ficou de fora (umas B/3) e combinam-se essas previsões. Comparando com o y verdadeiro de todas as observações, sai uma estimativa do erro de teste sem separar um conjunto de validação e sem refazer o ajuste.
 - **Equivale a:** com B grande, ao erro da [LOOCV](#loocv-leave-one-out-e-o-atalho-da-alavancagem), de graça. Serve para acompanhar o erro conforme B cresce e para escolher o m da random forest. No scikit-learn, `oob_score=True`.
 - **Cuidado:** como o bootstrap comum, supõe observações independentes. Em séries temporais, a observação deixada de fora tem vizinhas parecidas dentro da amostra, e o erro out-of-bag sai otimista (ver [validação cruzada para séries temporais](#validação-cruzada-para-séries-temporais-time-series-cross-validation-blocos-e-embargo-blocking-embargo)).
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 4), o out-of-bag da floresta estima R² de 26,4% no WIN, contra 21,5% da validação por blocos de pregões e 16,4% no teste.
 
 ### Importância das variáveis (*variable importance*)
 Um resumo de quanto cada preditor contribui num conjunto de árvores: soma-se a redução do RSS (regressão) ou do índice de Gini (classificação) em todas as divisões que usam aquele preditor e tira-se a média sobre as B árvores. Um valor alto indica um preditor muito usado e útil para dividir; não diz o sinal do efeito nem que ele seja causal. No scikit-learn, `feature_importances_`.
 - **Viés:** essa medida é calculada no treino e favorece preditores contínuos ou com muitas categorias, que oferecem mais pontos de corte. A **importância por permutação** (`sklearn.inspection.permutation_importance`) embaralha uma coluna por vez em dados de validação e mede quanto o erro piora. É mais confiável, mas subestima preditores correlacionados: com um deles embaralhado, o modelo ainda conta com o parceiro.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 5), por impureza, `amp_media_5` lidera nos dois ativos. Por permutação, embaralhar o grupo de intensidade custa 17,5 (WDO) e 20,0 (WIN) pontos de R², mas cada feature sozinha custa no máximo 1,2 e 3,4, porque as médias se substituem.
 
 ### Correlação entre as árvores (*decorrelation*)
 A variância da média de B estimativas, cada uma com variância σ² e correlação ρ entre pares, é $\rho\sigma^2 + \frac{1-\rho}{B}\sigma^2$. Aumentar B elimina só o segundo termo; o primeiro fica. No bagging, se houver um preditor muito forte, quase todas as árvores o usam na primeira divisão, saem parecidas e ρ fica alto, de modo que a média reduz pouco a variância. Baixar ρ é o que a [random forest](#random-forest-floresta-aleatória) faz.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 4), com folhas de 20 minutos, o bagging fica em 19,9% (WDO) e 20,3% (WIN) de R² na validação por blocos, contra 20,4% e 21,5% da floresta com m = √p.
 
 ### Random forest (floresta aleatória)
 O bagging com um sorteio a mais: a cada divisão de cada árvore, só m preditores, sorteados entre os p, podem ser usados; no nó seguinte, sorteia-se de novo. Em média, (p − m)/p das divisões nem consideram o preditor forte, o que dá chance aos outros, deixa as árvores menos parecidas e faz a média reduzir mais a variância (ver [correlação entre as árvores](#correlação-entre-as-árvores-decorrelation)). Com m = p, é o bagging.
 - **Escolha de m:** o ponto de partida usual é m ≈ √p na classificação e m ≈ p/3 na regressão. Um m pequeno ajuda quando há muitos preditores correlacionados. Dá para ajustar m pelo [erro out-of-bag](#erro-out-of-bag-out-of-bag-error).
 - **B:** como no bagging, aumentar B não causa overfitting.
 - **No scikit-learn:** m é `max_features` e B é `n_estimators`. O padrão do `RandomForestClassifier` é `"sqrt"`; o do `RandomForestRegressor` é usar todas as colunas, ou seja, sem mexer em `max_features`, ele faz bagging.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seções 4 e 8), a floresta com m = √p ≈ 6 e folhas de 20 minutos, escolhida por blocos no WDO, ganha 0,78 ponto de R² do HAR da amplitude no teste (2,1 erros-padrão); no WIN, os blocos escolhem m = p/3 e folhas de 50, que empata com o HAR. O tamanho das folhas importa mais que m.
 
 ### Boosting
 Em vez de árvores independentes, árvores em sequência: cada árvore nova é ajustada aos resíduos do modelo atual e entra na soma encolhida por λ. O algoritmo do livro, para regressão: começa com $\hat f(x) = 0$ e $r_i = y_i$; para b = 1, …, B, ajusta uma árvore $\hat f^b$ com d divisões aos dados (X, r), faz $\hat f \leftarrow \hat f + \lambda \hat f^b$ e $r_i \leftarrow r_i - \lambda \hat f^b(x_i)$; no fim, $\hat f(x) = \sum_b \lambda \hat f^b(x)$. Não usa amostras bootstrap. A ideia é aprender devagar: cada árvore, pequena, melhora o modelo onde ele ainda erra.
@@ -692,22 +725,32 @@ Em vez de árvores independentes, árvores em sequência: cada árvore nova é a
 - **B causa overfitting:** ao contrário do bagging e da random forest, cada árvore nova se ajusta mais ao treino. O overfitting vem devagar, mas vem; B se escolhe por validação cruzada ou por [parada antecipada](#parada-antecipada-early-stopping).
 - **Árvores pequenas bastam:** como cada árvore leva em conta as que já foram feitas, árvores de uma ou poucas divisões costumam ser suficientes.
 - **Generalização:** trocar os resíduos pelo gradiente de uma perda qualquer dá o [boosting por gradiente](#boosting-por-gradiente-gradient-boosting).
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 6), a validação por blocos escolhe tocos com λ = 0,01 e 1.214 árvores no WDO (20,0% no teste) e árvores de 2 divisões com λ = 0,1 e 61 árvores no WIN (15,9%). Com λ = 0,1 e 4 divisões, o R² no teste cai a cada árvore depois das primeiras dezenas.
 
 ### Encolhimento ou taxa de aprendizado (*shrinkage*, *learning rate*)
 O número λ, entre 0 e 1, que multiplica cada árvore nova antes de somá-la ao modelo; valores típicos são 0,01 ou 0,001. Quanto menor λ, mais devagar o modelo aprende e mais árvores são necessárias para chegar ao mesmo ajuste, mas o resultado costuma generalizar melhor. λ e B se escolhem juntos.
 - **Nomes:** não confundir com o λ do [ridge](#ridge-ridge-regression) e do [lasso](#lasso-least-absolute-shrinkage-and-selection-operator), que é uma penalidade. No [XGBoost](#xgboost-extreme-gradient-boosting) e no scikit-learn, o encolhimento é `learning_rate` (no XGBoost, também `eta`), e o `lambda` do XGBoost é outra coisa: a penalidade nas folhas.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 6), com λ = 0,01, as curvas de R² sobem devagar e ficam planas por centenas de árvores; com λ = 0,1, sobem em poucas dezenas de árvores.
 
 ### Profundidade de interação e tocos (*interaction depth*, *stumps*)
 O número d de divisões de cada árvore do boosting controla a complexidade do conjunto. Uma árvore com d divisões envolve no máximo d variáveis, então d é a ordem máxima das interações que o modelo capta. Com d = 1, cada árvore é um **toco** (uma divisão, duas folhas) que usa uma variável só, e o boosting vira um [modelo aditivo](#modelo-aditivo-generalizado-generalized-additive-model-gam-e-backfitting): uma soma de funções de cada preditor, sem interações. No livro, d = 1 costuma funcionar bem.
 - **No XGBoost e no scikit-learn:** o controle é `max_depth`, a profundidade, e não o número de divisões. Uma árvore de profundidade k tem até $2^k$ folhas, e cada caminho até uma folha usa no máximo k variáveis, então ela capta interações de até k variáveis.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 6), os dois esquemas de validação escolhem tocos (d = 1) no WDO, e o boosting vira um modelo aditivo; a curva de dependência parcial do horário é plana.
 
 ### Boosting por gradiente (*gradient boosting*)
 A generalização do boosting para qualquer função de perda derivável: cada árvore nova é ajustada ao gradiente negativo da perda em relação à previsão atual. Com o erro quadrático, ½(y − ŷ)², o gradiente negativo é y − ŷ, o próprio resíduo, e volta-se ao algoritmo do livro. Com a log-loss, faz-se classificação; com a perda absoluta ou a de Huber, regressão robusta a outliers; com a perda quantílica, regressão de quantis. É um gradiente descendente no espaço das funções, em que cada passo é uma árvore (Friedman, 2001).
 - **No scikit-learn:** `GradientBoostingRegressor` e `GradientBoostingClassifier`, e as versões por histograma, bem mais rápidas em bases grandes, `HistGradientBoostingRegressor` e `HistGradientBoostingClassifier`.
+- **Aqui:** o [cap. 8](notebooks/ch08_tree_based.ipynb) usa o `HistGradientBoostingRegressor`, bem mais rápido que o `GradientBoostingRegressor` do lab com os 12 mil minutos do treino.
 
 ### Parada antecipada (*early stopping*)
 Um jeito de escolher B no boosting num ajuste só: separa-se um conjunto de validação, acompanha-se o erro nele a cada árvore nova e para-se quando ele não melhora por um número fixo de rodadas (por exemplo, 50), ficando com o melhor B. Em séries temporais, a validação deve vir depois do treino no tempo. No XGBoost, `early_stopping_rounds`; nos `HistGradientBoosting*`, `early_stopping` e `n_iter_no_change`.
 - **Cuidado:** usar o mesmo conjunto para parar e para relatar o erro final é otimista, pelo mesmo motivo do [viés na escolha de modelos](#viés-do-erro-de-validação-cruzada-na-escolha-de-modelos-optimism-maldição-do-vencedor-winners-curse); o erro final se mede num terceiro conjunto.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 6), a parada antecipada do scikit-learn, que sorteia 10% dos minutos para validar, dá o pior boosting no teste do WIN (14,7%, com 81 árvores); validando nos 5 últimos pregões do treino, 15,8%.
+
+### Gráfico de dependência parcial (*partial dependence plot*)
+Mostra o efeito de uma feature $x_j$ num modelo qualquer, descontando as outras pela média: para cada valor v, troca-se $x_j$ por v em todas as observações e tira-se a média das previsões, $\bar f_j(v) = \frac{1}{n} \sum_i \hat f(v, x_{i,-j})$. Num modelo aditivo, como um GAM ou um boosting de tocos, é exatamente o efeito daquela feature; com interações, é uma média delas. Com features correlacionadas, a média passa por combinações que quase não existem nos dados (uma amplitude enorme com médias recentes baixas, por exemplo), e a curva deve ser lida com cuidado. O livro mostra esses gráficos para o boosting (seção 8.2.3 e lab).
+- **No scikit-learn:** `sklearn.inspection.partial_dependence` e `PartialDependenceDisplay`.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 6), as curvas do boosting nas médias da amplitude são degraus que seguem a reta do HAR, mais achatados, e a do horário é plana no WDO.
 
 ### XGBoost (*eXtreme Gradient Boosting*)
 Uma implementação do [boosting por gradiente](#boosting-por-gradiente-gradient-boosting) (Chen e Guestrin, 2016) que virou padrão para dados tabulares. O que a distingue:
@@ -723,6 +766,7 @@ Uma soma de K árvores, como no boosting, ajustada de outro jeito. Começa com a
 - **Por que funciona:** perturbar a árvore anterior, em vez de ajustá-la do zero, limita o quanto cada passo se adapta aos dados, o que protege contra overfitting; as árvores ficam pequenas. Percorrer as árvores com resíduos parciais lembra o [backfitting](#modelo-aditivo-generalizado-generalized-additive-model-gam-e-backfitting) do GAM, com sorteio.
 - **Bayesiano:** cada perturbação é um sorteio da distribuição a posteriori das árvores, e o algoritmo é um [MCMC](#mcmc-e-burn-in-markov-chain-monte-carlo). Por isso, além da média, as B − L somas dão percentis de $\hat f(x)$, uma medida da incerteza da previsão.
 - **Na prática:** funciona bem quase sem ajuste; no livro, K = 200, B = 1.000 e L = 100. Conforme as iterações avançam, o erro de teste do BART se estabiliza, enquanto o do boosting acaba voltando a subir. No pacote do livro, `ISLP.bart.BART`.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 7), com 50 árvores e 40 iterações, sem escolha por validação, o BART chega a 20,0% (WDO) e 16,0% (WIN) de R² no teste, no nível da floresta e do boosting.
 
 ### MCMC e burn-in (*Markov chain Monte Carlo*)
 Um jeito de sortear de uma distribuição complicada demais para escrever em fórmula, como a posteriori das árvores do BART: monta-se uma cadeia em que cada sorteio depende só do anterior (uma cadeia de Markov) e que, depois de rodar o bastante, passa a produzir sorteios da distribuição desejada. Os primeiros sorteios ainda carregam o ponto de partida e são descartados: é o **burn-in** (aquecimento), as L primeiras iterações do BART. Sorteios seguidos são correlacionados, então mil deles informam menos que mil sorteios independentes de uma [simulação de Monte Carlo](#simulação-de-monte-carlo-monte-carlo-simulation) comum.
@@ -734,6 +778,7 @@ O resumo do livro (seção 8.2.5):
 - **Boosting:** só os dados originais, sem bootstrap; árvores em sequência, cada uma nos resíduos das anteriores, aprendendo devagar.
 - **BART:** só os dados originais; árvores em sequência, cada uma perturbada a partir da versão anterior, o que explora melhor o espaço de modelos e evita ficar preso num ótimo local.
 - **Em comum:** por serem feitos de árvores, não precisam de [padronização](#padronização-standardization) (trocar x por uma transformação crescente dele, como o log, não muda as divisões possíveis), captam interações e não linearidades sem que seja preciso especificá-las e ganham em previsão o que perdem em interpretação.
+- **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 8), com folhas grandes, os quatro conjuntos ficam a menos de 1 ponto de R² do HAR da amplitude linear no teste; dia a dia, a floresta e o boosting não ganham dele de forma clara.
 
 ---
 

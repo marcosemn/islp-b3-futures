@@ -27,7 +27,7 @@ from src.pipeline import ROOT_DIR, build
 
 NOTEBOOKS = ["00_exploracao_wdo_win.ipynb", "ch02_statistical_learning.ipynb", "ch03_linear_regression.ipynb",
              "ch04_classification.ipynb", "ch05_resampling.ipynb", "ch06_model_selection.ipynb",
-             "ch07_beyond_linearity.ipynb"]
+             "ch07_beyond_linearity.ipynb", "ch08_tree_based.ipynb"]
 
 
 def rodar_testes() -> None:

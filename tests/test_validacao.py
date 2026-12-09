@@ -46,3 +46,12 @@ def test_regra_1ep_escolhe_o_mais_simples_dentro_de_um_erro_padrao():
     media = np.array([5.0, 9.0, 10.0, 10.2])
     ep = np.array([0.5, 0.5, 0.5, 0.5])
     assert regra_1ep(media, ep, ordem=[0, 1, 2, 3]) == 2
+
+
+def test_curva_cv_em_paralelo_da_o_mesmo_resultado():
+    rng = np.random.default_rng(3)
+    X = rng.normal(size=(60, 2))
+    y = X[:, 0] + rng.normal(size=60)
+    folds = folds_minutos(60, 4, semente=2)
+    prever = lambda Xf, yf, Xv: np.column_stack([np.full(len(Xv), yf.mean()), Xv @ np.linalg.lstsq(Xf, yf, rcond=None)[0]])
+    np.testing.assert_allclose(curva_cv(prever, X, y, folds, n_jobs=2), curva_cv(prever, X, y, folds))

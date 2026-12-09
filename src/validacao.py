@@ -44,19 +44,24 @@ def folds_walk_forward(dias, primeiro: int):
     return [(np.flatnonzero(dias < unicos[i]), np.flatnonzero(dias == unicos[i])) for i in range(primeiro, len(unicos))]
 
 
-def curva_cv(prever_grade, X, y, folds) -> np.ndarray:
+def _r2_fold(prever_grade, X, y, fit, val):
+    P = np.asarray(prever_grade(X[fit], y[fit], X[val]))
+    P = P[:, None] if P.ndim == 1 else P
+    base = np.mean((y[val] - y[fit].mean()) ** 2)
+    return 100 * (1 - np.mean((y[val][:, None] - P) ** 2, axis=0) / base)
+
+
+def curva_cv(prever_grade, X, y, folds, n_jobs: int = 1) -> np.ndarray:
     """R² de validação (%) de cada fold, para uma grade de valores de um hiperparâmetro.
     `prever_grade(Xfit, yfit, Xval)` devolve as previsões n_val × m, uma coluna por valor da grade.
     Em cada fold, o R² compara o erro quadrático médio com o de prever a média do pedaço de ajuste,
-    para que pregões mais ou menos agitados pesem igual. Devolve uma matriz folds × m."""
+    para que pregões mais ou menos agitados pesem igual. Devolve uma matriz folds × m.
+    Com n_jobs > 1 (ou −1, todos os núcleos), os folds são ajustados em paralelo, com o mesmo resultado."""
     X, y = np.asarray(X), np.asarray(y)
-    linhas = []
-    for fit, val in folds:
-        P = np.asarray(prever_grade(X[fit], y[fit], X[val]))
-        P = P[:, None] if P.ndim == 1 else P
-        base = np.mean((y[val] - y[fit].mean()) ** 2)
-        linhas.append(100 * (1 - np.mean((y[val][:, None] - P) ** 2, axis=0) / base))
-    return np.array(linhas)
+    if n_jobs == 1:
+        return np.array([_r2_fold(prever_grade, X, y, fit, val) for fit, val in folds])
+    from joblib import Parallel, delayed
+    return np.array(Parallel(n_jobs=n_jobs)(delayed(_r2_fold)(prever_grade, X, y, fit, val) for fit, val in folds))
 
 
 def resumo_cv(por_fold: np.ndarray):

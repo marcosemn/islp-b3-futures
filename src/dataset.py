@@ -1,4 +1,4 @@
-"""Conjunto de modelagem dos capítulos 2 a 7: features conhecidas no fechamento do minuto t
+"""Conjunto de modelagem dos capítulos 2 a 8: features conhecidas no fechamento do minuto t
 e alvos do minuto t+1, com a mesma divisão treino/teste em todos os capítulos.
 
 `carregar()` dá as 9 features dos caps. 2 a 5; `carregar_ampliado()` acrescenta as dezenas de

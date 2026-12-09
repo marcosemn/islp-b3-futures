@@ -1,0 +1,145 @@
+# Cap. 8: Métodos baseados em árvores aplicados a WDO e WIN
+
+**Amostra:** 32 pregões, de 20/10 a 04/12/2026, barras de 1 minuto do vencimento principal de WDO e WIN. Todas as escolhas usam o treino (20/10 a 19/11, 22 pregões); o teste (23/11 a 04/12, 10 pregões) só confere. **Versão:** 09/12/2026. **Detalhamento e código:** [notebook do cap. 8](../notebooks/ch08_tree_based.ipynb). **Dados:** pregões e hashes em [dados_usados.csv](dados_usados.csv). **Conceitos:** [glossário](../GLOSSARIO.md#métodos-baseados-em-árvores-islp-cap-8).
+
+---
+
+## Perguntas respondidas
+
+**1. Árvores, sozinhas ou em conjunto, passam o HAR da amplitude na intensidade do minuto seguinte?**
+Uma árvore só, não: podada, fica de 2,4 a 9,8 pontos de R² abaixo do HAR da amplitude linear. Conjuntos de árvores com folhas grandes empatam com ele ou passam por pouco no WDO: a floresta escolhida por blocos de pregões ganha 0,78 ponto (2,1 erros-padrão), e o boosting e o BART, 0,60 e 0,63 (até 1,2 erro-padrão); no WIN, nenhum passa. Dia a dia, os ganhos somem ([A1](#a1-árvores-de-regressão-e-poda-notebook-seção-1), [A4](#a4-bagging-e-random-forest-notebook-seção-4), [A6](#a6-boosting-e-dependência-parcial-notebook-seção-6), [A7](#a7-bart-notebook-seção-7) e [A8](#a8-comparação-no-teste-e-dia-a-dia-notebook-seção-8)).
+
+**2. Os atalhos de validação do livro funcionam nestes dados?**
+Não. O erro out-of-bag e a validação cruzada com minutos sorteados são otimistas em relação à validação por blocos de pregões (no WIN, a floresta tem 26,4% de R² out-of-bag, 21,5% por blocos e 16,4% no teste), e a parada antecipada do scikit-learn, que sorteia minutos, dá o pior boosting no teste do WIN. Na poda, a taxa de erro como critério corta demais, e, no WIN, cada esquema escolhe uma árvore diferente ([A1](#a1-árvores-de-regressão-e-poda-notebook-seção-1), [A2](#a2-árvores-de-classificação-notebook-seção-2), [A4](#a4-bagging-e-random-forest-notebook-seção-4) e [A6](#a6-boosting-e-dependência-parcial-notebook-seção-6)).
+
+**3. O que as árvores usam?**
+Quase só a intensidade recente, sobretudo as médias da amplitude do HAR. Embaralhar o grupo de intensidade custa de 17,5 a 20,0 pontos de R²; os outros grupos, menos de 1. As curvas do boosting são degraus que seguem a reta do HAR, e ele quase não usa o horário. Onde a relação é quase linear, como na amplitude, uma árvore perde para a reta ([A3](#a3-árvores--modelos-lineares-notebook-seção-3), [A5](#a5-importância-das-variáveis-notebook-seção-5) e [A6](#a6-boosting-e-dependência-parcial-notebook-seção-6)).
+
+**4. As árvores ganham na volatilidade dos próximos 5 a 30 minutos?**
+Em 5 minutos, a floresta ganha do HAR linear (+2,2 pontos no WDO, 2,6 erros-padrão). Em 15 e 30 minutos, no WIN, o horário curvo somado do cap. 7 continua melhor, e o boosting é instável, com erros grandes em poucos pregões ([A9](#a9-horizontes-notebook-seção-9)).
+
+**5. Árvores dão probabilidades melhores de um minuto agitado ou extremo?**
+Uma árvore só, não. A floresta e o boosting têm log-loss e Brier menores que a logística do HAR nos quatro casos (até 3,5 erros-padrão), mas a AUC fica praticamente igual: as probabilidades melhoram, a ordenação não ([A2](#a2-árvores-de-classificação-notebook-seção-2) e [A10](#a10-classificação-com-conjuntos-de-árvores-notebook-seção-10)).
+
+**6. As árvores acham sinal na direção do próximo minuto?**
+Não. O boosting escolhido por blocos fica numa única árvore, e a floresta tem R² negativo na validação e no teste ([A11](#a11-direção-notebook-seção-11)).
+
+---
+
+## Premissas
+
+1. **Os mesmos dados dos capítulos 2 a 7**, com 48 features: as 45 candidatas do cap. 6, as médias da amplitude do HAR da amplitude e o relógio de Nova York do cap. 7. O alvo principal é o \|retorno\| do minuto seguinte; também a volatilidade dos próximos 5, 15 e 30 minutos, o minuto agitado e o extremo (cap. 4) e a direção.
+2. **Toda escolha usa só o treino.** Na poda, 10-fold com minutos sorteados (o do livro), 5-fold com blocos de pregões (o recomendado) e walk-forward; nas florestas, o erro out-of-bag (o do livro) e os blocos; no boosting, os minutos sorteados e os blocos. O R² de validação é a média do R² de cada fold.
+3. **A árvore grande, antes da poda, cresce até as folhas terem 20 minutos.** O α é escolhido numa grade de 39 valores da sequência de poda do treino inteiro, mais a raiz (α = ∞). O α é o do scikit-learn, o do livro dividido pelo número de minutos.
+4. **Florestas:** m de √p ≈ 6, p/3 = 16 ou p = 48 (bagging) e folhas de 5, 20 ou 50 minutos, com 100 árvores na escolha e 300 no modelo final. O tamanho das folhas não está no livro, que cresce as árvores até o fim; a curva por número de árvores mostra os dois casos.
+5. **Boosting na versão por histogramas** (`HistGradientBoostingRegressor`): cada feature é agrupada em até 255 faixas, e cada folha tem pelo menos 20 minutos. λ de 0,01 ou 0,1, d de 1, 2 ou 4 divisões por árvore (d + 1 folhas) e B até 1.500 (λ = 0,01) ou 500 (λ = 0,1); na classificação, até 3.000 com λ = 0,01.
+6. **BART com 50 árvores, 40 iterações descartadas e 40 usadas**, menos que as 200 árvores e 1.000 iterações do livro, para caber no tempo; sem escolha por validação.
+7. **Importância por permutação** nos blocos de pregões da validação cruzada, com 2 repetições, para as 8 features mais importantes por impureza e para os grupos de features do cap. 6 (as médias da amplitude entram em intensidade, e o relógio de Nova York, em horário).
+8. **Nos horizontes e na classificação, as configurações vêm da escolha do 1 minuto**; o número de árvores do boosting é escolhido de novo, por blocos, em cada alvo. O horário curvo somado usa os graus de liberdade escolhidos no cap. 7 (2 no WDO e 8 no WIN).
+9. **Erros-padrão:** as diferenças no teste vêm com bootstrap por pregões do teste (cap. 5); o teste dia a dia, com o erro-padrão da média dos ganhos diários.
+
+---
+
+## Achados
+
+### A1. Árvores de regressão e poda (notebook, seção 1)
+- **Uma árvore pequena mostra o que importa:** as duas dividem primeiro pelas médias recentes da amplitude (`amp_media_30` no WDO, `amp_media_5` no WIN). Com 6 folhas, o R² no teste é de 17,3% (WDO) e 13,0% (WIN).
+- **Sem poda, a árvore não serve:** com 489 e 480 folhas, R² no teste de 1,9% e −0,2%.
+- **Podada, fica abaixo do HAR da amplitude:** no WDO, os três esquemas escolhem 11 folhas (17,0% no teste, contra 19,4% do HAR). No WIN, minutos sorteados e walk-forward escolhem 12 folhas (13,6%), e os blocos de pregões, 2 (6,6%), contra 16,4% do HAR.
+- **A regra de um erro-padrão escolhe a mesma árvore do mínimo** em todos os casos.
+
+![Árvore de regressão com 6 folhas](../figures/ch08_arvore_pequena.png)
+
+![R² conforme o tamanho da árvore podada](../figures/ch08_poda.png)
+
+### A2. Árvores de classificação (notebook, seção 2)
+- **A logística do HAR da amplitude tem AUC maior que todas as árvores** nos quatro casos (minuto agitado e extremo, nos dois ativos).
+- **O erro de classificação como critério de poda corta demais com blocos de pregões:** no extremo, sobra só a raiz em três dos quatro casos (AUC de 0,5). Escolhido pelo log-loss, o α dá árvores de 5 a 12 folhas.
+- **Gini e entropia dão árvores parecidas.**
+
+### A3. Árvores × modelos lineares (notebook, seção 3)
+- **Na amplitude, onde a relação é quase linear, a árvore perde para a reta:** 11,7% contra 12,1% no teste do WDO e 11,3% contra 12,2% no WIN.
+- **No horário do WIN, a árvore fica entre a reta e a spline** (6,9%, contra 6,4% e 7,3%), com um pico perto das 10h30, a hora da abertura de Nova York no horário de verão americano (cap. 7).
+
+![Árvore, reta e spline com uma feature](../figures/ch08_arvores_lineares.png)
+
+### A4. Bagging e random forest (notebook, seção 4)
+- **As árvores crescidas até o fim, como no livro, perdem muito:** com folhas de 1 minuto e 200 árvores, o bagging tem 15,6% (WDO) e 12,4% (WIN) no teste, e o R² out-of-bag ainda sobe com o número de árvores. Com folhas de 20 minutos, 100 árvores bastam, e o teste vai a 20,2% e 16,5%.
+- **A escolha:** o out-of-bag fica com m = √p e folhas de 20 minutos nos dois ativos; os blocos, com a mesma no WDO e com m = p/3 e folhas de 50 no WIN. O tamanho das folhas importa mais que m, mas o sorteio de m ajuda: por blocos, o bagging com folhas de 20 minutos fica em 19,9% e 20,3%, contra 20,4% e 21,5% com m = √p.
+- **O out-of-bag é otimista:** para m = √p e folhas de 20 minutos, 21,5% contra 20,4% por blocos no WDO, e 26,4% contra 21,5% no WIN. Como o bootstrap comum, ele supõe minutos independentes.
+
+![R² out-of-bag e no teste conforme o número de árvores](../figures/ch08_floresta.png)
+
+### A5. Importância das variáveis (notebook, seção 5)
+- **Por impureza, as médias recentes da amplitude lideram:** `amp_media_5` e `amp_media_30` têm 9,1% e 8,8% da redução do RSS no WDO e 28,0% e 12,2% no WIN.
+- **Por permutação de grupos, só a intensidade importa:** embaralhar as 14 features de intensidade derruba o R² de validação em 17,5 pontos (WDO) e 20,0 (WIN); os outros grupos, em menos de 1.
+- **Feature por feature, as perdas são pequenas** (no máximo 1,2 ponto no WDO e 3,4 no WIN), porque as médias são muito correlacionadas e se substituem.
+
+![Importância por impureza e por permutação de grupos](../figures/ch08_importancia.png)
+
+### A6. Boosting e dependência parcial (notebook, seção 6)
+- **Escolhas por blocos de pregões:** tocos (d = 1) com λ = 0,01 e 1.214 árvores no WDO (20,0% no teste); d = 2 com λ = 0,1 e 61 árvores no WIN (15,9%, abaixo dos 16,4% do HAR).
+- **Os minutos sorteados são otimistas:** estimam 21,7% (WDO) e 24,5% (WIN), contra 20,6% e 20,8% dos blocos.
+- **Parada antecipada:** a do scikit-learn, que sorteia 10% dos minutos para validar, dá o pior teste do WIN (14,7%); a versão que valida nos 5 últimos pregões do treino fica perto da escolha por blocos (20,1% e 15,8%).
+- **Com λ = 0,1 e árvores de 4 divisões, o R² no teste cai a cada árvore depois das primeiras dezenas**, o sobreajuste com B que o livro descreve.
+- **As curvas de dependência parcial são degraus que seguem a reta do HAR**, mais achatados, e a do horário é plana no WDO e quase plana no WIN.
+
+![R² conforme o número de árvores no boosting](../figures/ch08_boosting.png)
+
+![Dependência parcial no boosting escolhido por blocos](../figures/ch08_dependencia_parcial.png)
+
+### A7. BART (notebook, seção 7)
+- **Sem nenhuma escolha por validação, o BART chega a 20,0% (WDO) e 16,0% (WIN) no teste**, no nível da floresta e do boosting, com 50 árvores e 40 iterações.
+
+### A8. Comparação no teste e dia a dia (notebook, seção 8)
+- **No WDO, os conjuntos com folhas grandes passam o HAR da amplitude por pouco:** a floresta escolhida por blocos por 0,78 ponto (2,1 erros-padrão, com erro menor em 9 de 10 pregões), o BART por 0,63 e o boosting por 0,60 (de 1,0 a 1,2 erro-padrão).
+- **No WIN, nenhum passa:** de −0,53 a +0,15 ponto, menos de 1,3 erro-padrão.
+- **Mínimos quadrados com as 48 features perdem do HAR** (−0,31 e −1,84 ponto).
+- **Dia a dia, os ganhos somem:** do 10º pregão em diante, a floresta e o boosting ficam de −0,19 a +0,31 ponto do HAR, menos de 1,3 erro-padrão.
+
+### A9. Horizontes (notebook, seção 9)
+- **Em 5 minutos, a floresta ganha do HAR linear:** +2,2 pontos no WDO (2,6 erros-padrão, 9 de 10 pregões) e +0,9 no WIN (1,5 erro-padrão).
+- **Em 15 e 30 minutos, no WIN, o horário curvo somado do cap. 7 continua o melhor** (+4,3 e +6,5 pontos sobre o HAR linear, contra +2,1 e +3,0 da floresta).
+- **O boosting é instável:** em 30 minutos, perde 6,2 pontos no WDO (2,4 erros-padrão) e 16,5 no WIN, embora no WIN erre menos que o HAR em 8 de 10 pregões.
+
+### A10. Classificação com conjuntos de árvores (notebook, seção 10)
+- **A floresta e o boosting têm log-loss e Brier menores que a logística nos quatro casos**, com diferenças de log-loss de 1,6 a 3,5 erros-padrão.
+- **A AUC quase não muda** (a mais distante é a do boosting no extremo do WDO, 0,7732 contra 0,7796): melhoram as probabilidades, não a ordenação, como o GAM logístico do cap. 7.
+
+### A11. Direção (notebook, seção 11)
+- **Nenhum sinal:** por blocos, o boosting fica numa única árvore (R² de 0,00% e −0,08% no teste); a floresta tem −0,73% e −1,34%, e mínimos quadrados com as 48 features, −1,48% e −2,67%.
+
+---
+
+## Apêndice técnico
+
+**Dados.** `src/dataset.py`: `carregar_ampliado()`, com `CANDIDATAS` (45 features) e `EXTRAS` (`amp_media_5`, `amp_media_30`, `minuto_ny`). No treino, 12.431 minutos de WDO e 12.315 de WIN; no teste, 5.628 e 5.554.
+
+**Modelos e métodos.**
+
+| Seção | Método | Implementação |
+|---|---|---|
+| A1 | Árvore de regressão e poda | `DecisionTreeRegressor` (folhas de pelo menos 20 minutos); poda pelo elo mais fraco em `src/arvores.py`, igual ao `ccp_alpha`; regra de um erro-padrão |
+| A2 | Árvore de classificação | `DecisionTreeClassifier` com Gini e entropia; α pelo erro de classificação ou pelo log-loss |
+| A3 | Árvores × modelos lineares | árvore podada por blocos, reta e spline natural com 6 graus de liberdade (`ISLP.transforms.NaturalSpline`), uma feature por vez |
+| A4 | Bagging e random forest | `RandomForestRegressor` com `oob_score`; B de 50 a 200 na curva, 100 na escolha e 300 no modelo final |
+| A5 | Importância | `feature_importances_` (impureza) e permutação de colunas e de grupos nos blocos de validação |
+| A6 | Boosting | `HistGradientBoostingRegressor` com `max_leaf_nodes` = d + 1 e `staged_predict` para todos os B num ajuste; parada antecipada do scikit-learn e por tempo; `partial_dependence` |
+| A7 | BART | `ISLP.bart.BART` com 50 árvores, 40 iterações descartadas e 40 usadas |
+| A8 | Comparação | R² no teste, erro-padrão por bootstrap de pregões, pregões com erro menor; teste dia a dia do 10º pregão em diante |
+| A9 | Horizontes | alvos `vol_fwd_h` do cap. 6; horário curvo somado do cap. 7 |
+| A10 | Classificação | `RandomForestClassifier` e `HistGradientBoostingClassifier`, B por blocos pelo log-loss |
+| A11 | Direção | floresta, boosting de tocos e mínimos quadrados com as 48 features |
+
+**Bibliotecas.** ISLP 0.6.0, scikit-learn 1.9.1, statsmodels 0.15.0, joblib 1.6.0, numpy 2.5.5, pandas 2.3.3, matplotlib 3.11.2. Sementes fixas em todos os sorteios. Os folds da validação cruzada rodam em paralelo (`curva_cv(..., n_jobs=-1)`), com o mesmo resultado da versão sequencial.
+
+**Verificações feitas.**
+- A poda a partir de uma única árvore (`src/arvores.py`) dá as mesmas previsões e o mesmo número de folhas do `ccp_alpha` do scikit-learn, na regressão e na classificação com Gini e entropia (`tests/test_arvores.py`, e uma conferência no notebook).
+- A validação cruzada em paralelo dá o mesmo resultado da sequencial (`tests/test_validacao.py`).
+- O HAR da amplitude linear reproduz o R² no teste dos caps. 6 e 7 (19,36% e 16,39%).
+- Todas as escolhas usam só o treino; no teste dia a dia, só os pregões anteriores ao previsto.
+
+**Reprodução.**
+```bash
+python -m src.executar   # testes, pipeline, comparação com o manifesto e os notebooks
+```
