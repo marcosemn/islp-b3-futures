@@ -2,7 +2,7 @@
 
 Conceitos de mercado, microestrutura e estatística que aparecem neste estudo. Cada um tem o que é, por que importa aqui e onde aparece no repositório. A lista cresce conforme novos conceitos entram no código.
 
-**Sumário:** [Mercado e contratos](#mercado-e-contratos) · [Microestrutura](#microestrutura) · [Retornos e estatística descritiva](#retornos-e-estatística-descritiva) · [Regressão e inferência](#regressão-e-inferência) · [Aprendizado estatístico (ISLP cap. 2)](#aprendizado-estatístico-islp-cap-2) · [Regressão linear (ISLP cap. 3)](#regressão-linear-islp-cap-3) · [Classificação (ISLP cap. 4)](#classificação-islp-cap-4) · [Reamostragem (ISLP cap. 5)](#reamostragem-islp-cap-5) · [Seleção e regularização (ISLP cap. 6)](#seleção-e-regularização-islp-cap-6) · [Modelos não lineares (ISLP cap. 7)](#modelos-não-lineares-islp-cap-7) · [Validação de modelos](#validação-de-modelos)
+**Sumário:** [Mercado e contratos](#mercado-e-contratos) · [Microestrutura](#microestrutura) · [Retornos e estatística descritiva](#retornos-e-estatística-descritiva) · [Regressão e inferência](#regressão-e-inferência) · [Aprendizado estatístico (ISLP cap. 2)](#aprendizado-estatístico-islp-cap-2) · [Regressão linear (ISLP cap. 3)](#regressão-linear-islp-cap-3) · [Classificação (ISLP cap. 4)](#classificação-islp-cap-4) · [Reamostragem (ISLP cap. 5)](#reamostragem-islp-cap-5) · [Seleção e regularização (ISLP cap. 6)](#seleção-e-regularização-islp-cap-6) · [Modelos não lineares (ISLP cap. 7)](#modelos-não-lineares-islp-cap-7) · [Métodos baseados em árvores (ISLP cap. 8)](#métodos-baseados-em-árvores-islp-cap-8) · [Validação de modelos](#validação-de-modelos)
 
 ---
 
@@ -492,11 +492,6 @@ Dois jeitos simples: **normal** (estimativa ± 1,96 × erro-padrão bootstrap) e
 A chance de uma observação entrar numa amostra bootstrap é $1 - (1 - 1/n)^n \to 1 - 1/e \approx 0{,}632$. Por isso, ajustar um modelo numa amostra bootstrap e medir o erro nos dados originais é otimista: 63% deles foram vistos no ajuste. Medir só nas observações que ficaram de fora (*out-of-bag*) corrige boa parte.
 - **Aqui:** com K = 1, o KNN pareceria ter R² de +48% no bootstrap ingênuo, −39,5% no out-of-bag e −70% no teste.
 
-### Voto da maioria × média das probabilidades (*majority vote* × *average probability*; *hard* × *soft voting*)
-Dois jeitos de juntar as previsões de vários classificadores numa classe só, como as árvores do *bagging*, cada uma ajustada numa amostra bootstrap. No **voto da maioria**, cada modelo converte sua probabilidade em classe (corte de 0,5) e vota; vence a classe mais votada. A confiança se perde: 0,51 e 0,99 valem o mesmo voto. Na **média das probabilidades**, tira-se a média das probabilidades estimadas e só então se aplica o corte, de modo que um modelo convicto pesa mais que um indeciso.
-- **Quando discordam:** com P(Vermelho | X) = 0,10, 0,15, 0,20, 0,20, 0,55, 0,60, 0,60, 0,65, 0,70 e 0,75 (ISLP cap. 8, exercício 5), 6 das 10 estimativas passam de 0,5 e o voto dá Vermelho; a média é 0,45 e dá Verde. Os seis votos a favor são tímidos, e os quatro contra, convictos.
-- **Na prática:** a média devolve uma probabilidade que serve para a [curva ROC](#curva-roc-e-auc) e para escolher outro [limiar](#limiar-de-decisão-decision-threshold); no voto, a "probabilidade" é só a fração de modelos em cada classe. O `RandomForestClassifier` do scikit-learn usa a média do `predict_proba` das árvores, e não o voto da proposta original de Breiman. Com árvores crescidas até o fim, as folhas tendem a ser puras, cada árvore diz 0 ou 1 e as duas regras quase sempre coincidem.
-
 ### Simulação de Monte Carlo (*Monte Carlo simulation*)
 Gerar muitos conjuntos de dados artificiais de um modelo conhecido e aplicar o método a cada um. Como o valor verdadeiro é conhecido, dá para medir o viés e a cobertura do método, o que é impossível com os dados reais.
 - **Aqui:** 300 séries GARCH de 2.000 passos mostram que o bootstrap comum cobre 58% no nível de volatilidade, e os blocos de 200 passos, 89%.
@@ -647,6 +642,13 @@ Soma funções não lineares de cada variável: $y = \beta_0 + f_1(X_1) + \dots 
 ### Modelo de coeficiente variável (*varying coefficient model*)
 Um modelo em que o coeficiente de uma feature muda suavemente com outra variável, como o horário: $y = \beta_0(t) + \beta_1(t)\,x_1 + \dots + \varepsilon$, com cada $\beta_j(t)$ uma spline em t. É local na variável t e global nas outras (7.6), e é uma forma de pôr interações num GAM (7.7.1). Ajusta-se por mínimos quadrados, multiplicando cada feature pelas colunas da base de t. A sazonalidade multiplicativa é um caso particular, em que todos os coeficientes mudam na mesma proporção.
 - **Aqui:** no [cap. 7](notebooks/ch07_beyond_linearity.ipynb) (seção 6), deixar os pesos do HAR da amplitude variarem com o horário não melhora a previsão: a validação por blocos prefere a versão somada, e, no teste, a diferença fica em no máximo 0,8 erro-padrão.
+
+## Métodos baseados em árvores (ISLP cap. 8)
+
+### Voto da maioria × média das probabilidades (*majority vote* × *average probability*; *hard* × *soft voting*)
+Dois jeitos de juntar as previsões de vários classificadores numa classe só, como as árvores do *bagging*, cada uma ajustada numa amostra bootstrap. No **voto da maioria**, cada modelo converte sua probabilidade em classe (corte de 0,5) e vota; vence a classe mais votada. A confiança se perde: 0,51 e 0,99 valem o mesmo voto. Na **média das probabilidades**, tira-se a média das probabilidades estimadas e só então se aplica o corte, de modo que um modelo convicto pesa mais que um indeciso.
+- **Quando discordam:** com P(Vermelho | X) = 0,10, 0,15, 0,20, 0,20, 0,55, 0,60, 0,60, 0,65, 0,70 e 0,75 (ISLP cap. 8, exercício 5), 6 das 10 estimativas passam de 0,5 e o voto dá Vermelho; a média é 0,45 e dá Verde. Os seis votos a favor são tímidos, e os quatro contra, convictos.
+- **Na prática:** a média devolve uma probabilidade que serve para a [curva ROC](#curva-roc-e-auc) e para escolher outro [limiar](#limiar-de-decisão-decision-threshold); no voto, a "probabilidade" é só a fração de modelos em cada classe. O `RandomForestClassifier` do scikit-learn usa a média do `predict_proba` das árvores, e não o voto da proposta original de Breiman. Com árvores crescidas até o fim, as folhas tendem a ser puras, cada árvore diz 0 ou 1 e as duas regras quase sempre coincidem.
 
 ---
 
