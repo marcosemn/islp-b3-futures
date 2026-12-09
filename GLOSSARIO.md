@@ -490,6 +490,7 @@ Dois jeitos simples: **normal** (estimativa ± 1,96 × erro-padrão bootstrap) e
 
 ### Out-of-bag e a fração de 63,2%
 A chance de uma observação entrar numa amostra bootstrap é $1 - (1 - 1/n)^n \to 1 - 1/e \approx 0{,}632$. Por isso, ajustar um modelo numa amostra bootstrap e medir o erro nos dados originais é otimista: 63% deles foram vistos no ajuste. Medir só nas observações que ficaram de fora (*out-of-bag*) corrige boa parte.
+- **Nas árvores:** é a base do [erro out-of-bag](#erro-out-of-bag-out-of-bag-error) do bagging e da random forest.
 - **Aqui:** com K = 1, o KNN pareceria ter R² de +48% no bootstrap ingênuo, −39,5% no out-of-bag e −70% no teste.
 
 ### Simulação de Monte Carlo (*Monte Carlo simulation*)
@@ -645,10 +646,82 @@ Um modelo em que o coeficiente de uma feature muda suavemente com outra variáve
 
 ## Métodos baseados em árvores (ISLP cap. 8)
 
+### Bagging (*bootstrap aggregation*)
+Uma árvore crescida até o fim tem viés baixo e variância alta: duas metades dos mesmos dados podem dar árvores bem diferentes. O bagging sorteia B amostras [bootstrap](#bootstrap), cresce uma árvore profunda, sem poda, em cada uma e combina as B previsões: a média, na regressão; o voto da maioria ou a média das probabilidades, na classificação. Tirar a média de várias estimativas ruidosas reduz a variância sem mexer muito no viés. Serve para qualquer método, mas ajuda mais nos instáveis, como as árvores.
+- **B:** aumentar o número de árvores não causa [overfitting](#overfitting-sobreajuste); a partir de certo ponto, o erro só para de cair. Basta um B grande o bastante para o erro estabilizar (no livro, 100 já basta).
+- **Custo:** perde-se a leitura de uma árvore só, que dava para desenhar e explicar. A [importância das variáveis](#importância-das-variáveis-variable-importance) recupera parte disso.
+
 ### Voto da maioria × média das probabilidades (*majority vote* × *average probability*; *hard* × *soft voting*)
-Dois jeitos de juntar as previsões de vários classificadores numa classe só, como as árvores do *bagging*, cada uma ajustada numa amostra bootstrap. No **voto da maioria**, cada modelo converte sua probabilidade em classe (corte de 0,5) e vota; vence a classe mais votada. A confiança se perde: 0,51 e 0,99 valem o mesmo voto. Na **média das probabilidades**, tira-se a média das probabilidades estimadas e só então se aplica o corte, de modo que um modelo convicto pesa mais que um indeciso.
+Dois jeitos de juntar as previsões de vários classificadores numa classe só, como as árvores do [bagging](#bagging-bootstrap-aggregation), cada uma ajustada numa amostra bootstrap. No **voto da maioria**, cada modelo converte sua probabilidade em classe (corte de 0,5) e vota; vence a classe mais votada. A confiança se perde: 0,51 e 0,99 valem o mesmo voto. Na **média das probabilidades**, tira-se a média das probabilidades estimadas e só então se aplica o corte, de modo que um modelo convicto pesa mais que um indeciso.
 - **Quando discordam:** com P(Vermelho | X) = 0,10, 0,15, 0,20, 0,20, 0,55, 0,60, 0,60, 0,65, 0,70 e 0,75 (ISLP cap. 8, exercício 5), 6 das 10 estimativas passam de 0,5 e o voto dá Vermelho; a média é 0,45 e dá Verde. Os seis votos a favor são tímidos, e os quatro contra, convictos.
 - **Na prática:** a média devolve uma probabilidade que serve para a [curva ROC](#curva-roc-e-auc) e para escolher outro [limiar](#limiar-de-decisão-decision-threshold); no voto, a "probabilidade" é só a fração de modelos em cada classe. O `RandomForestClassifier` do scikit-learn usa a média do `predict_proba` das árvores, e não o voto da proposta original de Breiman. Com árvores crescidas até o fim, as folhas tendem a ser puras, cada árvore diz 0 ou 1 e as duas regras quase sempre coincidem.
+
+### Erro out-of-bag (*out-of-bag error*)
+Cada árvore do bagging vê cerca de 2/3 das observações ([63,2%](#out-of-bag-e-a-fração-de-632)); o terço restante fica de fora dela. Para prever a observação i, usam-se só as árvores em que ela ficou de fora (umas B/3) e combinam-se essas previsões. Comparando com o y verdadeiro de todas as observações, sai uma estimativa do erro de teste sem separar um conjunto de validação e sem refazer o ajuste.
+- **Equivale a:** com B grande, ao erro da [LOOCV](#loocv-leave-one-out-e-o-atalho-da-alavancagem), de graça. Serve para acompanhar o erro conforme B cresce e para escolher o m da random forest. No scikit-learn, `oob_score=True`.
+- **Cuidado:** como o bootstrap comum, supõe observações independentes. Em séries temporais, a observação deixada de fora tem vizinhas parecidas dentro da amostra, e o erro out-of-bag sai otimista (ver [validação cruzada para séries temporais](#validação-cruzada-para-séries-temporais-time-series-cross-validation-blocos-e-embargo-blocking-embargo)).
+
+### Importância das variáveis (*variable importance*)
+Um resumo de quanto cada preditor contribui num conjunto de árvores: soma-se a redução do RSS (regressão) ou do índice de Gini (classificação) em todas as divisões que usam aquele preditor e tira-se a média sobre as B árvores. Um valor alto indica um preditor muito usado e útil para dividir; não diz o sinal do efeito nem que ele seja causal. No scikit-learn, `feature_importances_`.
+- **Viés:** essa medida é calculada no treino e favorece preditores contínuos ou com muitas categorias, que oferecem mais pontos de corte. A **importância por permutação** (`sklearn.inspection.permutation_importance`) embaralha uma coluna por vez em dados de validação e mede quanto o erro piora. É mais confiável, mas subestima preditores correlacionados: com um deles embaralhado, o modelo ainda conta com o parceiro.
+
+### Correlação entre as árvores (*decorrelation*)
+A variância da média de B estimativas, cada uma com variância σ² e correlação ρ entre pares, é $\rho\sigma^2 + \frac{1-\rho}{B}\sigma^2$. Aumentar B elimina só o segundo termo; o primeiro fica. No bagging, se houver um preditor muito forte, quase todas as árvores o usam na primeira divisão, saem parecidas e ρ fica alto, de modo que a média reduz pouco a variância. Baixar ρ é o que a [random forest](#random-forest-floresta-aleatória) faz.
+
+### Random forest (floresta aleatória)
+O bagging com um sorteio a mais: a cada divisão de cada árvore, só m preditores, sorteados entre os p, podem ser usados; no nó seguinte, sorteia-se de novo. Em média, (p − m)/p das divisões nem consideram o preditor forte, o que dá chance aos outros, deixa as árvores menos parecidas e faz a média reduzir mais a variância (ver [correlação entre as árvores](#correlação-entre-as-árvores-decorrelation)). Com m = p, é o bagging.
+- **Escolha de m:** o ponto de partida usual é m ≈ √p na classificação e m ≈ p/3 na regressão. Um m pequeno ajuda quando há muitos preditores correlacionados. Dá para ajustar m pelo [erro out-of-bag](#erro-out-of-bag-out-of-bag-error).
+- **B:** como no bagging, aumentar B não causa overfitting.
+- **No scikit-learn:** m é `max_features` e B é `n_estimators`. O padrão do `RandomForestClassifier` é `"sqrt"`; o do `RandomForestRegressor` é usar todas as colunas, ou seja, sem mexer em `max_features`, ele faz bagging.
+
+### Boosting
+Em vez de árvores independentes, árvores em sequência: cada árvore nova é ajustada aos resíduos do modelo atual e entra na soma encolhida por λ. O algoritmo do livro, para regressão: começa com $\hat f(x) = 0$ e $r_i = y_i$; para b = 1, …, B, ajusta uma árvore $\hat f^b$ com d divisões aos dados (X, r), faz $\hat f \leftarrow \hat f + \lambda \hat f^b$ e $r_i \leftarrow r_i - \lambda \hat f^b(x_i)$; no fim, $\hat f(x) = \sum_b \lambda \hat f^b(x)$. Não usa amostras bootstrap. A ideia é aprender devagar: cada árvore, pequena, melhora o modelo onde ele ainda erra.
+- **Três parâmetros:** o número de árvores B, o [encolhimento λ](#encolhimento-ou-taxa-de-aprendizado-shrinkage-learning-rate) e o [número de divisões d](#profundidade-de-interação-e-tocos-interaction-depth-stumps).
+- **B causa overfitting:** ao contrário do bagging e da random forest, cada árvore nova se ajusta mais ao treino. O overfitting vem devagar, mas vem; B se escolhe por validação cruzada ou por [parada antecipada](#parada-antecipada-early-stopping).
+- **Árvores pequenas bastam:** como cada árvore leva em conta as que já foram feitas, árvores de uma ou poucas divisões costumam ser suficientes.
+- **Generalização:** trocar os resíduos pelo gradiente de uma perda qualquer dá o [boosting por gradiente](#boosting-por-gradiente-gradient-boosting).
+
+### Encolhimento ou taxa de aprendizado (*shrinkage*, *learning rate*)
+O número λ, entre 0 e 1, que multiplica cada árvore nova antes de somá-la ao modelo; valores típicos são 0,01 ou 0,001. Quanto menor λ, mais devagar o modelo aprende e mais árvores são necessárias para chegar ao mesmo ajuste, mas o resultado costuma generalizar melhor. λ e B se escolhem juntos.
+- **Nomes:** não confundir com o λ do [ridge](#ridge-ridge-regression) e do [lasso](#lasso-least-absolute-shrinkage-and-selection-operator), que é uma penalidade. No [XGBoost](#xgboost-extreme-gradient-boosting) e no scikit-learn, o encolhimento é `learning_rate` (no XGBoost, também `eta`), e o `lambda` do XGBoost é outra coisa: a penalidade nas folhas.
+
+### Profundidade de interação e tocos (*interaction depth*, *stumps*)
+O número d de divisões de cada árvore do boosting controla a complexidade do conjunto. Uma árvore com d divisões envolve no máximo d variáveis, então d é a ordem máxima das interações que o modelo capta. Com d = 1, cada árvore é um **toco** (uma divisão, duas folhas) que usa uma variável só, e o boosting vira um [modelo aditivo](#modelo-aditivo-generalizado-generalized-additive-model-gam-e-backfitting): uma soma de funções de cada preditor, sem interações. No livro, d = 1 costuma funcionar bem.
+- **No XGBoost e no scikit-learn:** o controle é `max_depth`, a profundidade, e não o número de divisões. Uma árvore de profundidade k tem até $2^k$ folhas, e cada caminho até uma folha usa no máximo k variáveis, então ela capta interações de até k variáveis.
+
+### Boosting por gradiente (*gradient boosting*)
+A generalização do boosting para qualquer função de perda derivável: cada árvore nova é ajustada ao gradiente negativo da perda em relação à previsão atual. Com o erro quadrático, ½(y − ŷ)², o gradiente negativo é y − ŷ, o próprio resíduo, e volta-se ao algoritmo do livro. Com a log-loss, faz-se classificação; com a perda absoluta ou a de Huber, regressão robusta a outliers; com a perda quantílica, regressão de quantis. É um gradiente descendente no espaço das funções, em que cada passo é uma árvore (Friedman, 2001).
+- **No scikit-learn:** `GradientBoostingRegressor` e `GradientBoostingClassifier`, e as versões por histograma, bem mais rápidas em bases grandes, `HistGradientBoostingRegressor` e `HistGradientBoostingClassifier`.
+
+### Parada antecipada (*early stopping*)
+Um jeito de escolher B no boosting num ajuste só: separa-se um conjunto de validação, acompanha-se o erro nele a cada árvore nova e para-se quando ele não melhora por um número fixo de rodadas (por exemplo, 50), ficando com o melhor B. Em séries temporais, a validação deve vir depois do treino no tempo. No XGBoost, `early_stopping_rounds`; nos `HistGradientBoosting*`, `early_stopping` e `n_iter_no_change`.
+- **Cuidado:** usar o mesmo conjunto para parar e para relatar o erro final é otimista, pelo mesmo motivo do [viés na escolha de modelos](#viés-do-erro-de-validação-cruzada-na-escolha-de-modelos-optimism-maldição-do-vencedor-winners-curse); o erro final se mede num terceiro conjunto.
+
+### XGBoost (*eXtreme Gradient Boosting*)
+Uma implementação do [boosting por gradiente](#boosting-por-gradiente-gradient-boosting) (Chen e Guestrin, 2016) que virou padrão para dados tabulares. O que a distingue:
+- **Regularização no objetivo:** cada árvore minimiza a perda mais $\gamma T + \frac{1}{2}\lambda \sum_j w_j^2$, em que T é o número de folhas e $w_j$ é o valor de cada folha. Com erro quadrático, cada folha prevê $w_j = \frac{\sum_{i \in j} r_i}{n_j + \lambda}$, a média dos resíduos da folha encolhida para zero, como no ridge; com λ = 0, volta-se ao boosting do livro. `reg_alpha` acrescenta uma penalidade L1, como no lasso.
+- **Segunda ordem:** usa a primeira e a segunda derivada da perda (um passo de Newton), o que dá o valor de cada folha e o ganho de cada divisão numa fórmula fechada, para qualquer perda com segunda derivada.
+- **Poda pelo ganho:** uma divisão só fica se reduzir o objetivo em mais que γ (`gamma`); a árvore cresce até `max_depth` e é podada de volta.
+- **Sorteios:** `subsample` usa uma fração das linhas em cada árvore, e `colsample_bytree`, uma fração das colunas, o truque do m da [random forest](#random-forest-floresta-aleatória).
+- **Engenharia:** busca de divisões por histogramas e quantis, em paralelo, e tratamento nativo de valores faltantes: cada divisão aprende para que lado mandá-los.
+- **Nomes:** B é `n_estimators`; o encolhimento λ do livro é `learning_rate` ou `eta` (padrão 0,3); `reg_lambda` ou `lambda` (padrão 1) é a penalidade nas folhas. LightGBM e CatBoost seguem a mesma linha, com variações de engenharia.
+
+### BART (*Bayesian additive regression trees*)
+Uma soma de K árvores, como no boosting, ajustada de outro jeito. Começa com as K árvores de um nó só, cada uma prevendo $\bar y / K$. A cada iteração b = 2, …, B, percorre as árvores uma a uma: calcula o resíduo parcial da árvore k, $r_i = y_i - \sum_{k' \ne k} \hat f_{k'}(x_i)$ (o y menos as outras K − 1 árvores, na versão mais recente de cada uma), e, em vez de ajustar uma árvore nova a ele, **perturba** a árvore k da iteração anterior: acrescenta ou poda galhos, ou muda os valores das folhas, num sorteio que favorece as mudanças que melhoram o ajuste. A previsão final é a média das somas $\hat f^b(x)$ depois das L primeiras iterações, o [burn-in](#mcmc-e-burn-in-markov-chain-monte-carlo): $\hat f(x) = \frac{1}{B-L}\sum_{b=L+1}^{B} \hat f^b(x)$.
+- **Por que funciona:** perturbar a árvore anterior, em vez de ajustá-la do zero, limita o quanto cada passo se adapta aos dados, o que protege contra overfitting; as árvores ficam pequenas. Percorrer as árvores com resíduos parciais lembra o [backfitting](#modelo-aditivo-generalizado-generalized-additive-model-gam-e-backfitting) do GAM, com sorteio.
+- **Bayesiano:** cada perturbação é um sorteio da distribuição a posteriori das árvores, e o algoritmo é um [MCMC](#mcmc-e-burn-in-markov-chain-monte-carlo). Por isso, além da média, as B − L somas dão percentis de $\hat f(x)$, uma medida da incerteza da previsão.
+- **Na prática:** funciona bem quase sem ajuste; no livro, K = 200, B = 1.000 e L = 100. Conforme as iterações avançam, o erro de teste do BART se estabiliza, enquanto o do boosting acaba voltando a subir. No pacote do livro, `ISLP.bart.BART`.
+
+### MCMC e burn-in (*Markov chain Monte Carlo*)
+Um jeito de sortear de uma distribuição complicada demais para escrever em fórmula, como a posteriori das árvores do BART: monta-se uma cadeia em que cada sorteio depende só do anterior (uma cadeia de Markov) e que, depois de rodar o bastante, passa a produzir sorteios da distribuição desejada. Os primeiros sorteios ainda carregam o ponto de partida e são descartados: é o **burn-in** (aquecimento), as L primeiras iterações do BART. Sorteios seguidos são correlacionados, então mil deles informam menos que mil sorteios independentes de uma [simulação de Monte Carlo](#simulação-de-monte-carlo-monte-carlo-simulation) comum.
+
+### Bagging × random forest × boosting × BART
+O resumo do livro (seção 8.2.5):
+- **Bagging:** árvores independentes, cada uma numa amostra bootstrap; tendem a sair parecidas e podem ficar presas em ótimos locais.
+- **Random forest:** árvores independentes, em amostras bootstrap, descorrelacionadas pelo sorteio de m preditores a cada divisão.
+- **Boosting:** só os dados originais, sem bootstrap; árvores em sequência, cada uma nos resíduos das anteriores, aprendendo devagar.
+- **BART:** só os dados originais; árvores em sequência, cada uma perturbada a partir da versão anterior, o que explora melhor o espaço de modelos e evita ficar preso num ótimo local.
+- **Em comum:** por serem feitos de árvores, não precisam de [padronização](#padronização-standardization) (trocar x por uma transformação crescente dele, como o log, não muda as divisões possíveis), captam interações e não linearidades sem que seja preciso especificá-las e ganham em previsão o que perdem em interpretação.
 
 ---
 
