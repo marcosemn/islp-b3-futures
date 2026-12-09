@@ -492,6 +492,11 @@ Dois jeitos simples: **normal** (estimativa ± 1,96 × erro-padrão bootstrap) e
 A chance de uma observação entrar numa amostra bootstrap é $1 - (1 - 1/n)^n \to 1 - 1/e \approx 0{,}632$. Por isso, ajustar um modelo numa amostra bootstrap e medir o erro nos dados originais é otimista: 63% deles foram vistos no ajuste. Medir só nas observações que ficaram de fora (*out-of-bag*) corrige boa parte.
 - **Aqui:** com K = 1, o KNN pareceria ter R² de +48% no bootstrap ingênuo, −39,5% no out-of-bag e −70% no teste.
 
+### Voto da maioria × média das probabilidades (*majority vote* × *average probability*; *hard* × *soft voting*)
+Dois jeitos de juntar as previsões de vários classificadores numa classe só, como as árvores do *bagging*, cada uma ajustada numa amostra bootstrap. No **voto da maioria**, cada modelo converte sua probabilidade em classe (corte de 0,5) e vota; vence a classe mais votada. A confiança se perde: 0,51 e 0,99 valem o mesmo voto. Na **média das probabilidades**, tira-se a média das probabilidades estimadas e só então se aplica o corte, de modo que um modelo convicto pesa mais que um indeciso.
+- **Quando discordam:** com P(Vermelho | X) = 0,10, 0,15, 0,20, 0,20, 0,55, 0,60, 0,60, 0,65, 0,70 e 0,75 (ISLP cap. 8, exercício 5), 6 das 10 estimativas passam de 0,5 e o voto dá Vermelho; a média é 0,45 e dá Verde. Os seis votos a favor são tímidos, e os quatro contra, convictos.
+- **Na prática:** a média devolve uma probabilidade que serve para a [curva ROC](#curva-roc-e-auc) e para escolher outro [limiar](#limiar-de-decisão-decision-threshold); no voto, a "probabilidade" é só a fração de modelos em cada classe. O `RandomForestClassifier` do scikit-learn usa a média do `predict_proba` das árvores, e não o voto da proposta original de Breiman. Com árvores crescidas até o fim, as folhas tendem a ser puras, cada árvore diz 0 ou 1 e as duas regras quase sempre coincidem.
+
 ### Simulação de Monte Carlo (*Monte Carlo simulation*)
 Gerar muitos conjuntos de dados artificiais de um modelo conhecido e aplicar o método a cada um. Como o valor verdadeiro é conhecido, dá para medir o viés e a cobertura do método, o que é impossível com os dados reais.
 - **Aqui:** 300 séries GARCH de 2.000 passos mostram que o bootstrap comum cobre 58% no nível de volatilidade, e os blocos de 200 passos, 89%.
