@@ -2,7 +2,7 @@
 
 Conceitos de mercado, microestrutura e estatística que aparecem neste estudo. Cada um tem o que é, por que importa aqui e onde aparece no repositório. A lista cresce conforme novos conceitos entram no código.
 
-**Sumário:** [Mercado e contratos](#mercado-e-contratos) · [Microestrutura](#microestrutura) · [Retornos e estatística descritiva](#retornos-e-estatística-descritiva) · [Regressão e inferência](#regressão-e-inferência) · [Aprendizado estatístico (ISLP cap. 2)](#aprendizado-estatístico-islp-cap-2) · [Regressão linear (ISLP cap. 3)](#regressão-linear-islp-cap-3) · [Classificação (ISLP cap. 4)](#classificação-islp-cap-4) · [Reamostragem (ISLP cap. 5)](#reamostragem-islp-cap-5) · [Seleção e regularização (ISLP cap. 6)](#seleção-e-regularização-islp-cap-6) · [Modelos não lineares (ISLP cap. 7)](#modelos-não-lineares-islp-cap-7) · [Métodos baseados em árvores (ISLP cap. 8)](#métodos-baseados-em-árvores-islp-cap-8) · [Validação de modelos](#validação-de-modelos)
+**Sumário:** [Mercado e contratos](#mercado-e-contratos) · [Microestrutura](#microestrutura) · [Retornos e estatística descritiva](#retornos-e-estatística-descritiva) · [Regressão e inferência](#regressão-e-inferência) · [Aprendizado estatístico (ISLP cap. 2)](#aprendizado-estatístico-islp-cap-2) · [Regressão linear (ISLP cap. 3)](#regressão-linear-islp-cap-3) · [Classificação (ISLP cap. 4)](#classificação-islp-cap-4) · [Reamostragem (ISLP cap. 5)](#reamostragem-islp-cap-5) · [Seleção e regularização (ISLP cap. 6)](#seleção-e-regularização-islp-cap-6) · [Modelos não lineares (ISLP cap. 7)](#modelos-não-lineares-islp-cap-7) · [Métodos baseados em árvores (ISLP cap. 8)](#métodos-baseados-em-árvores-islp-cap-8) · [Máquinas de vetores de suporte (ISLP cap. 9)](#máquinas-de-vetores-de-suporte-islp-cap-9) · [Validação de modelos](#validação-de-modelos)
 
 ---
 
@@ -792,6 +792,77 @@ O desempenho fora da amostra conforme o tamanho do treino. Um modelo flexível, 
 ### Árvores nos resíduos de um modelo linear (*residual fitting*; modelo híbrido)
 Ajustar primeiro um modelo linear e depois árvores (uma floresta ou um boosting) nos resíduos dele; a previsão é a soma das duas partes. A reta fica com o modelo linear, que a descreve com poucos parâmetros, e as árvores ficam com o que sobra (limiares, curvas e interações), que elas captam sem especificação. Começar o boosting pela previsão do modelo linear é a mesma ideia. Na validação cruzada, o modelo linear é refeito em cada fold, para não vazar informação.
 - **Aqui:** no [cap. 8](notebooks/ch08_tree_based.ipynb) (seção 14), a floresta nos resíduos do HAR da amplitude ganha dele em 9 de 10 pregões no 1 minuto do WDO (5,4 erros-padrão) e em todos os 10 nos horizontes do WIN (+7,4 pontos de R² em 30 minutos), onde empata com o horário curvo do cap. 7.
+
+---
+
+## Máquinas de vetores de suporte (ISLP cap. 9)
+
+### Hiperplano (*hyperplane*) e hiperplano separador (*separating hyperplane*)
+Em p dimensões, um hiperplano é o conjunto dos pontos x com $\beta_0 + \beta_1 x_1 + \dots + \beta_p x_p = 0$: uma reta em duas dimensões, um plano em três. Ele divide o espaço em dois lados, conforme o sinal de $f(x) = \beta_0 + \beta^T x$. Um **hiperplano separador** deixa todas as observações de uma classe de um lado e todas as da outra do outro lado; com as classes codificadas como $y_i \in \{-1, 1\}$, isso é $y_i f(x_i) > 0$ para todo i. Classifica-se pelo sinal de f(x), e |f(x)| diz quão longe da fronteira o ponto está: quanto mais longe, mais segura a classificação.
+- **Aqui:** no [cap. 9](notebooks/ch09_svm.ipynb) (seção 1), com a média da amplitude dos últimos 5 minutos e o horário, nenhum hiperplano separa os minutos agitados dos calmos: o melhor erra de 37,6% a 37,9% do treino no WDO.
+
+### Classificador de margem máxima (*maximal margin classifier*) e margem (*margin*)
+Se existe um hiperplano separador, existem infinitos: basta girá-lo ou deslocá-lo um pouco. O classificador de margem máxima fica com o que está mais longe das observações. A **margem** M é a menor distância entre as observações de treino e o hiperplano, e o problema é
+
+$$\max_{\beta_0, \beta} M \quad \text{sujeito a} \quad \|\beta\| = 1, \quad y_i(\beta_0 + \beta^T x_i) \ge M \text{ para todo } i.$$
+
+Sem a restrição ‖β‖ = 1, o problema equivale a minimizar ‖β‖ com $y_i f(x_i) \ge 1$, e a faixa entre as duas margens tem largura 2/‖β‖. Quando as classes não podem ser separadas, o problema não tem solução: é preciso a [margem suave](#classificador-de-vetores-de-suporte-support-vector-classifier-margem-suave-soft-margin-e-o-c).
+- **Por que a margem:** um hiperplano colado em alguma observação classifica bem o treino, mas qualquer ponto novo um pouco deslocado cai do lado errado. A margem larga é uma aposta de que os pontos novos se parecem com os do treino.
+- **Aqui:** no [cap. 9](notebooks/ch09_svm.ipynb) (seção 1), como as classes não são separáveis, só a margem suave tem solução. Com o C do scikit-learn indo de 0,001 a 0,1, a faixa do WDO encolhe de 2,71 para 2,21 desvios-padrão.
+
+### Vetores de suporte (*support vectors*)
+As observações que ficam sobre a margem, dentro dela ou do lado errado do hiperplano. Só elas determinam a fronteira: mover qualquer outra observação, sem que ela entre na margem, não muda nada. Por isso o SVM é pouco sensível aos pontos longe da fronteira, ao contrário da [LDA](#análise-discriminante-linear-linear-discriminant-analysis-lda), que usa as médias de todas as observações, e parecido com a [regressão logística](#regressão-logística-logistic-regression), em que os pontos longe da fronteira pesam pouco.
+- **No scikit-learn:** `SVC().support_` dá os índices dos vetores de suporte, e `n_support_`, quantos há em cada classe. No `LinearSVC`, eles não ficam guardados, mas são os pontos com $y_i f(x_i) \le 1$.
+- **Aqui:** no [cap. 9](notebooks/ch09_svm.ipynb) (seções 1 e 2), de 78,3% a 100% dos minutos do treino são vetores de suporte: com classes tão misturadas, quase todo minuto fica dentro da margem.
+
+### Classificador de vetores de suporte (*support vector classifier*), margem suave (*soft margin*) e o C
+Permite que algumas observações fiquem dentro da margem ou do lado errado do hiperplano:
+
+$$\max_{\beta_0, \beta, \varepsilon} M \quad \text{sujeito a} \quad \|\beta\| = 1, \quad y_i f(x_i) \ge M(1 - \varepsilon_i), \quad \varepsilon_i \ge 0, \quad \sum_i \varepsilon_i \le C.$$
+
+As **folgas** (*slack variables*) $\varepsilon_i$ dizem onde cada observação está: $\varepsilon_i = 0$, do lado certo da margem; entre 0 e 1, dentro da margem, mas do lado certo do hiperplano; acima de 1, do lado errado. O C do livro é um **orçamento** para as violações: com C = 0, volta-se à margem máxima; com C maior, a margem alarga, mais pontos viram vetores de suporte, e o classificador tem mais viés e menos variância. Como uma observação do lado errado tem $\varepsilon_i > 1$, no máximo C observações ficam do lado errado.
+- **No scikit-learn, o C é ao contrário:** `SVC(C=...)` e `LinearSVC(C=...)` minimizam $\tfrac12\|\beta\|^2 + C\sum_i \xi_i$, e o C multiplica as violações. C pequeno é margem larga, com muitos vetores de suporte (o C grande do livro); C grande é margem estreita. O lab do ISLP usa a convenção do scikit-learn.
+- **Implementações:** `SVC(kernel="linear")` resolve o problema exato (libsvm) e fica lento com dezenas de milhares de observações; `LinearSVC(loss="hinge")` (liblinear) é muito mais rápido e resolve quase o mesmo problema: a diferença é que também penaliza o intercepto, o que pesa quando C é muito pequeno. Em qualquer caso, padronizar as features antes (`StandardScaler`), porque a margem é uma distância e depende da escala.
+- **Aqui:** no [cap. 9](notebooks/ch09_svm.ipynb) (seção 2), o SVM linear empata com a logística no minuto agitado (erro no teste de 37,06% contra 37,67% no WDO; AUC de 0,6755 contra 0,6773). Com as 48 features, a validação por blocos escolhe o menor C da grade, 0,00001. Com C tão pequeno, todos os minutos ficam dentro da margem, e os coeficientes ficam proporcionais à diferença entre as médias das features nas duas classes (correlação de 0,99): o SVM vira uma LDA que ignora as correlações entre as features.
+
+### Kernel e truque do kernel (*kernel*, *kernel trick*)
+A solução do classificador de vetores de suporte depende das observações só pelos produtos internos entre elas: $f(x) = \beta_0 + \sum_{i \in S} \alpha_i \langle x, x_i \rangle$, com $\alpha_i \ne 0$ só nos vetores de suporte S. Trocar o produto interno por uma função $K(x_i, x_{i'})$, um **kernel**, equivale a ajustar uma fronteira linear num espaço de features ampliado, sem precisar calcular esse espaço (o **truque do kernel**). Os do livro:
+- **Linear:** $K = \sum_j x_{ij} x_{i'j}$, o classificador de vetores de suporte.
+- **Polinomial** de grau d: $K = (1 + \sum_j x_{ij} x_{i'j})^d$, equivalente a usar todos os produtos das features até o grau d. No scikit-learn, `kernel="poly"`, `degree=d`, `coef0=1` e `gamma`, que multiplica o produto interno.
+- **Radial** (*radial basis function*, RBF): $K = \exp(-\gamma \sum_j (x_{ij} - x_{i'j})^2)$. Pontos longe de x têm K quase zero e quase não pesam na previsão: o radial se comporta como um método local, parecido com o KNN. Quanto maior o γ, mais local e flexível a fronteira, e maior o risco de [sobreajuste](#overfitting-sobreajuste). O espaço ampliado tem dimensão infinita, e só o truque do kernel torna o cálculo possível.
+- **Aqui:** no [cap. 9](notebooks/ch09_svm.ipynb) (seções 3 e 4), nenhum kernel ganha do SVM linear. O 5-fold com minutos sorteados escolhe kernels flexíveis (polinomial de grau 3 no WDO, radial com γ = 10 no WIN), que erram 39,78% e 37,81% no teste; os blocos de pregões escolhem radiais suaves. Com γ = 10, a AUC do WDO é de 0,7877 no treino e 0,6017 no teste.
+
+### Máquina de vetores de suporte (*support vector machine*, SVM)
+O classificador de vetores de suporte com um kernel não linear; o nome também se usa para a família toda, inclusive o caso linear. Escolhem-se o kernel, os seus parâmetros (d, γ) e o C por validação cruzada.
+- **Custo:** o `SVC` resolve um problema com uma variável por observação, e o tempo cresce entre o quadrado e o cubo do número de observações. Com milhões de pontos, usa-se o SVM linear (`LinearSVC`) ou aproximações do kernel (`Nystroem`, `RBFSampler`).
+- **Aqui:** no [cap. 9](notebooks/ch09_svm.ipynb) (seção 9), nem o kernel radial acha sinal na direção do minuto seguinte: no WIN, AUC de 0,5093 no teste.
+
+### Um contra um × um contra todos (*one-versus-one* × *one-versus-all*)
+Duas formas de levar o SVM, que separa duas classes, para K classes. **Um contra um:** ajusta-se um SVM para cada par de classes, K(K−1)/2 ao todo, e cada ponto vai para a classe que ganhou mais vezes. **Um contra todos** (*one-versus-rest*): um SVM para cada classe contra as demais, K ao todo, e cada ponto vai para a classe com a maior $f_k(x)$, a mais confiante.
+- **No scikit-learn:** o `SVC` usa um contra um internamente; o `LinearSVC`, um contra todos.
+- **Aqui:** no [cap. 9](notebooks/ch09_svm.ipynb) (seção 5), com três classes de intensidade, um contra um empata com a logística multinomial (47,30% de acerto contra 47,67% no WDO), e um contra todos é o pior no WDO (42,59%) e o melhor no WIN (45,41%).
+
+### Perda hinge (*hinge loss*) e a relação com a regressão logística
+O classificador de vetores de suporte pode ser reescrito como "perda + penalidade", como o [ridge](#ridge-ridge-regression):
+
+$$\min_{\beta_0, \beta} \sum_i \max[0, 1 - y_i f(x_i)] + \lambda \sum_j \beta_j^2.$$
+
+A **perda hinge** é zero para as observações do lado certo da margem ($y_i f(x_i) \ge 1$), por isso só os vetores de suporte afetam a solução, e cresce linearmente para as demais. λ grande corresponde ao orçamento C grande do livro (C pequeno no scikit-learn). A perda da regressão logística, $\log(1 + e^{-y_i f(x_i)})$, nunca é exatamente zero, mas fica muito pequena longe da fronteira, e as duas curvas têm forma parecida (figura 9.12 do livro). Por isso os dois métodos costumam dar resultados próximos; pelo livro, o SVM tende a ir melhor quando as classes estão bem separadas, e a logística, quando se sobrepõem. Uma diferença prática: a logística estima probabilidades; o SVM dá só uma pontuação.
+- **Aqui:** no [cap. 9](notebooks/ch09_svm.ipynb) (seção 6), com pouca penalidade (C = 0,1) e as 4 features da logística, a correlação entre os coeficientes do SVM e os da logística é de 0,9996 no WDO, e os dois põem 96,5% dos minutos do teste na mesma classe.
+
+### Regressão por vetores de suporte (*support vector regression*, SVR) e perda insensível a ε (*ε-insensitive loss*)
+A extensão do SVM para a regressão. Troca o erro quadrático pela perda $\max(0, |y_i - f(x_i)| - \varepsilon)$: resíduos menores que ε não custam nada, e os maiores custam linearmente, como na **regressão pela mediana** (*least absolute deviations*), que minimiza $\sum_i |y_i - f(x_i)|$ e estima a mediana condicional de y, e não a média. Os vetores de suporte são as observações fora do tubo de largura ε em torno de f(x). Com ε = 0, a SVR é uma regressão pela mediana com a penalidade do ridge.
+- **No scikit-learn:** `SVR` (com kernel) e `LinearSVR(epsilon=..., C=...)`; a regressão pela mediana está em `statsmodels` (`QuantReg`, com `q=0.5`).
+- **Aqui:** no [cap. 9](notebooks/ch09_svm.ipynb) (seção 7), a SVR do \|retorno\| seguinte fica entre os mínimos quadrados e a regressão pela mediana: no WDO, R² de 18,1% no teste (contra 19,4% e 15,7%) e erro absoluto médio de 2,029 bps (contra 2,054 e 1,989).
+
+### Escalonamento de Platt (*Platt scaling*)
+O SVM dá uma pontuação f(x), não uma probabilidade. O escalonamento de Platt (1999) ajusta uma logística do rótulo na pontuação, $P(y = 1 \mid x) = 1/(1 + e^{a f(x) + b})$, usando pontuações fora da amostra para não reaproveitar o ajuste do treino. Como a logística é monótona, a ordem das pontuações não muda: a AUC é a mesma, e só o nível das probabilidades se acerta.
+- **No scikit-learn:** `SVC(probability=True)` faz isso com uma validação cruzada interna de 5 folds com observações sorteadas; `CalibratedClassifierCV(method="sigmoid")` aceita qualquer esquema de folds.
+- **Aqui:** no [cap. 9](notebooks/ch09_svm.ipynb) (seções 2 e 10), as probabilidades vêm de uma logística ajustada nas pontuações dos blocos de pregões, e a probabilidade no teste é a média das dos 5 modelos dos blocos: com C pequeno, a escala da pontuação cresce com o número de minutos do ajuste. No minuto agitado do WDO, os SVMs com Platt reduzem o log-loss da logística do HAR em 0,0100 e 0,0119, e a própria logística, recalibrada do mesmo jeito, em 0,0092: o ganho vem da recalibração.
+
+### Pesos por classe (*class weights*)
+Com uma classe rara, os erros nela pesam pouco na soma das perdas, e o classificador tende a nunca prevê-la. Pesos por classe multiplicam a perda de cada observação por um peso da sua classe; com `class_weight="balanced"`, o peso é o inverso da frequência da classe, n/(2·n_k), e as duas classes passam a pesar o mesmo no total. O efeito se parece com baixar o [limiar de decisão](#limiar-de-decisão-decision-threshold), mas acontece durante o ajuste e, em geral, também muda a direção da fronteira.
+- **Aqui:** no [cap. 9](notebooks/ch09_svm.ipynb) (seção 8), no minuto extremo, os pesos não mudam a AUC do SVM (0,8019 com e sem pesos no WIN), mas fazem o SVM marcar 84,0% dos extremos em vez de 14,9%, com 40,9% dos minutos do teste marcados. Com C tão pequeno (0,00001), a direção da fronteira não muda, e os pesos equivalem exatamente a baixar o limiar.
 
 ---
 
