@@ -370,6 +370,7 @@ Em eventos raros, usar todos os casos e só uma amostra dos controles. Se o mode
 
 ### Logística multinomial (*multinomial logistic regression*) e softmax
 Extensão da logística para K classes. Na versão com **classe de referência**, cada outra classe tem uma equação para o log da chance contra a referência. Na versão **softmax**, cada classe tem seus coeficientes, sem referência. As duas dão as mesmas probabilidades; só os coeficientes mudam.
+- **Como rede neural:** é uma rede sem camada oculta, com softmax na saída e entropia cruzada como perda (ver [cap. 10](#rede-de-várias-camadas-multilayer-neural-network-softmax-e-entropia-cruzada)).
 - **Aqui:** trocar a referência de `parado` para `cai` não muda nenhuma probabilidade prevista.
 
 ### Modelo generativo e teorema de Bayes (*generative model*, *Bayes' theorem*)
@@ -899,6 +900,7 @@ A função g aplicada dentro de cada unidade oculta. A **sigmoide**, $g(z) = e^z
 ### Rede de várias camadas (*multilayer neural network*), softmax e entropia cruzada
 Várias camadas ocultas em sequência: a primeira transforma os X, a segunda transforma as ativações da primeira, e assim por diante. Na classificação com M classes, a camada de saída tem M unidades $Z_m$, convertidas em probabilidades pela [softmax](#logística-multinomial-multinomial-logistic-regression-e-softmax), $f_m(X) = e^{Z_m} / \sum_{l} e^{Z_l}$, e o ajuste minimiza a [entropia cruzada](#log-loss-entropia-cruzada-cross-entropy-e-brier), $-\sum_i \sum_m y_{im} \log f_m(x_i)$.
 - **Exemplo do livro (MNIST, dígitos manuscritos):** 784 pixels de entrada, camadas de 256 e 128 unidades e 10 saídas, num total de 235.146 parâmetros. Com regularização, erra cerca de 2% no teste, contra cerca de 7% da logística multinomial e cerca de 13% da LDA.
+- **Zero camadas ocultas:** com a softmax na saída e a entropia cruzada como perda, uma rede sem nenhuma camada oculta é exatamente a [logística multinomial](#logística-multinomial-multinomial-logistic-regression-e-softmax): a entropia cruzada é menos a log-verossimilhança dela. Ajustá-la assim, com descida do gradiente estocástica no PyTorch, compensa quando o problema é grande demais para os métodos usuais.
 
 ### Descida do gradiente (*gradient descent*) e retropropagação (*backpropagation*)
 O ajuste de uma rede minimiza uma função objetivo R(θ) sobre todos os pesos θ. Ela **não é convexa**: tem vários mínimos locais, e a solução depende do ponto de partida. A descida do gradiente começa de pesos aleatórios pequenos e anda, a cada passo, contra o gradiente: $\theta^{m+1} = \theta^m - \rho \nabla R(\theta^m)$, em que ρ é a **taxa de aprendizado**. A **retropropagação** é o jeito de calcular esse gradiente: a regra da cadeia, aplicada da saída para a entrada, camada por camada, aproveitando as contas já feitas na camada seguinte.
@@ -916,16 +918,23 @@ Com centenas de milhares de parâmetros, uma rede se ajusta demais ao treino se 
 ### Hiperparâmetros de uma rede (*network tuning*)
 O que se escolhe antes do ajuste, por validação: o número de camadas ocultas e de unidades por camada; a força da regularização (λ do ridge ou do lasso, taxa φ de dropout); e os detalhes da descida do gradiente (taxa de aprendizado, tamanho do minilote, número de épocas, aumento de dados). Com tantas escolhas, o ajuste de uma rede leva tempo e alguma experiência; os modelos dos capítulos anteriores têm um ou dois hiperparâmetros.
 
+### Reprodutibilidade e semente no ajuste de redes (*seed*)
+Ajustar a mesma rede duas vezes nos mesmos dados dá resultados diferentes, porque o ajuste tem sorteios: os pesos iniciais, a ordem dos minilotes, o dropout e o aumento de dados. Como o objetivo não é convexo, cada sorteio pode levar a um mínimo local diferente. Para reproduzir um resultado, fixa-se a [semente](#número-de-reamostragens-b-ruído-de-monte-carlo-e-semente-seed) de todos os geradores envolvidos; o laboratório do livro usa `seed_everything(0, workers=True)`, do `pytorch_lightning`, e `torch.use_deterministic_algorithms(True, warn_only=True)`. Em GPU, algumas operações não são determinísticas, e a semente precisa ser a mesma em cada dispositivo.
+- **Na análise:** a diferença entre ajustes com sementes diferentes é uma medida da variância do próprio ajuste. Vale rodar algumas sementes e olhar a média e a dispersão; escolher a semente que deu o melhor resultado é *data snooping*.
+
 ### Rede neural convolucional (*convolutional neural network*, CNN)
 Uma rede feita para imagens. Em vez de ligar cada pixel a cada unidade, ela usa **filtros de convolução**: pequenas matrizes (por exemplo, 3 × 3) que percorrem a imagem e respondem forte onde a imagem se parece com o filtro (uma borda, uma textura). Os filtros não são escolhidos à mão: são pesos aprendidos no ajuste. Uma **camada de convolução** aplica muitos filtros e produz muitos **canais** (mapas de características); uma imagem colorida já entra com 3 canais (vermelho, verde e azul). As camadas iniciais detectam formas simples, e as seguintes combinam essas formas em padrões mais complexos. A arquitetura típica alterna convolução e [agrupamento](#agrupamento-pooling), achata o resultado e termina em camadas comuns com softmax.
 - **Pesos compartilhados:** o mesmo filtro é usado em todas as posições da imagem, o que corta drasticamente o número de parâmetros e faz o padrão ser reconhecido onde quer que apareça.
+- **Mapas de características tridimensionais:** a imagem colorida de entrada é um bloco altura × largura × 3 canais. Cada filtro da primeira camada também tem 3 canais (por exemplo, 3 × 3 × 3) e, somando as respostas dos três, produz um único mapa bidimensional. Com 8 filtros, a saída volta a ser um bloco tridimensional, agora com 8 canais, um por filtro: a terceira dimensão deixa de ser cor e passa a ser quanto cada padrão aparece em cada lugar. Na camada seguinte, cada filtro tem 8 canais.
 - **Tamanho fixo:** a rede espera uma entrada de dimensões fixas; imagens de tamanhos diferentes precisam ser redimensionadas antes, no pré-processamento.
+- **Onde brilham:** em problemas cuja informação está em imagens, como o diagnóstico por imagens médicas: os filtros aprendem sozinhos quais características importam.
 
 ### Agrupamento (*pooling*)
 Uma camada que resume cada bloco da imagem num número só. No *max pooling* 2 × 2, cada bloco de 2 × 2 pixels vira o maior valor dele, o que reduz a imagem à metade em cada dimensão. Além de diminuir o tamanho, dá alguma invariância de posição: se o padrão está em algum lugar do bloco, o valor máximo o registra.
 
 ### Aumento de dados (*data augmentation*)
-Multiplicar as imagens de treino com distorções aleatórias que não mudam o rótulo: deslocar, girar, ampliar, espelhar, cisalhar. Um gato girado continua um gato. Isso aumenta o treino e protege a rede contra overfitting; o livro compara o efeito a uma regularização do tipo ridge. Na prática, as distorções são geradas na hora, a cada minilote, sem armazenar cópias.
+Multiplicar as imagens de treino com distorções aleatórias que não mudam o rótulo: deslocar, girar, ampliar, espelhar, cisalhar. Um gato girado continua um gato. Cria-se uma nuvem de imagens em torno de cada original, todas com o mesmo rótulo, e a rede aprende a classificar a nuvem inteira, não só o ponto: é uma forma de regularização, que o livro compara ao ridge. Na prática, as distorções são geradas na hora, a cada minilote, sem armazenar cópias.
+- **Limites:** as versões distorcidas não são observações independentes da original, então ampliar o treino sem parar não elimina o overfitting. E aumentar dados não é acrescentar informação nova sobre a foto (data, local): é variar a mesma imagem mantendo o rótulo.
 
 ### Classificador pré-treinado (*pretrained classifier*) e congelamento de pesos (*weight freezing*)
 Usar uma rede já treinada num banco de imagens enorme (no livro, a resnet50, treinada no imagenet) para um problema novo. As camadas convolucionais aprenderam a detectar formas gerais, que servem para quase qualquer imagem; mantêm-se esses pesos fixos (**congelados**) e treinam-se só as últimas camadas com os dados novos. Funciona mesmo com poucos dados próprios. A mesma ideia aparece nos [embeddings de palavras](#one-hot-e-embedding-de-palavras-one-hot-encoding-word-embedding) pré-treinados.
@@ -956,6 +965,8 @@ Uma única série longa vira muitas observações: cada janela $v_{t-L}, \dots, 
 
 ### Quando usar aprendizado profundo
 Redes neurais brilham quando há muitos dados, a relação sinal-ruído é alta (imagens, voz, texto) e interpretar o modelo não é prioridade. Fora disso, modelos mais simples costumam empatar: no exemplo do livro com os salários do beisebol (Hitters), regressão linear, lasso e uma rede neural ficam próximos, e o lasso usa poucas variáveis e é fácil de explicar. A recomendação do livro é a navalha de Occam: se um modelo simples faz o mesmo que um complexo, fica-se com o simples.
+- **Não são sempre melhores:** quando um modelo linear aproxima bem a realidade, ele empata com a rede ou a supera, porque não paga o custo de variância da flexibilidade.
+- **Exemplo da lista:** 120 pacientes, 5 variáveis clínicas, e o objetivo de prever o volume do câncer e saber quais variáveis importam. Poucos dados, medições ruidosas e necessidade de explicar apontam para a regressão linear, e não para uma rede.
 
 ### Interpolação, dupla descida (*double descent*) e regularização implícita
 Uma rede grande costuma ser treinada até **interpolar** o treino (erro de treino zero) e, ainda assim, generalizar bem, o que parece contrariar o [trade-off viés-variância](#trade-off-viés-variância-bias-variance-trade-off). O livro ilustra com [splines naturais](#spline-natural-natural-spline) em 20 pontos: o erro de teste cai, sobe até um pico quando o número de parâmetros chega a 20 (o modelo passa exatamente por todos os pontos, do jeito mais sinuoso) e, acima disso, volta a cair. Esse formato é a **dupla descida**.
