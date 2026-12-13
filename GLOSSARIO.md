@@ -2,7 +2,7 @@
 
 Conceitos de mercado, microestrutura e estatística que aparecem neste estudo. Cada um tem o que é, por que importa aqui e onde aparece no repositório. A lista cresce conforme novos conceitos entram no código.
 
-**Sumário:** [Mercado e contratos](#mercado-e-contratos) · [Microestrutura](#microestrutura) · [Retornos e estatística descritiva](#retornos-e-estatística-descritiva) · [Regressão e inferência](#regressão-e-inferência) · [Aprendizado estatístico (ISLP cap. 2)](#aprendizado-estatístico-islp-cap-2) · [Regressão linear (ISLP cap. 3)](#regressão-linear-islp-cap-3) · [Classificação (ISLP cap. 4)](#classificação-islp-cap-4) · [Reamostragem (ISLP cap. 5)](#reamostragem-islp-cap-5) · [Seleção e regularização (ISLP cap. 6)](#seleção-e-regularização-islp-cap-6) · [Modelos não lineares (ISLP cap. 7)](#modelos-não-lineares-islp-cap-7) · [Métodos baseados em árvores (ISLP cap. 8)](#métodos-baseados-em-árvores-islp-cap-8) · [Máquinas de vetores de suporte (ISLP cap. 9)](#máquinas-de-vetores-de-suporte-islp-cap-9) · [Validação de modelos](#validação-de-modelos)
+**Sumário:** [Mercado e contratos](#mercado-e-contratos) · [Microestrutura](#microestrutura) · [Retornos e estatística descritiva](#retornos-e-estatística-descritiva) · [Regressão e inferência](#regressão-e-inferência) · [Aprendizado estatístico (ISLP cap. 2)](#aprendizado-estatístico-islp-cap-2) · [Regressão linear (ISLP cap. 3)](#regressão-linear-islp-cap-3) · [Classificação (ISLP cap. 4)](#classificação-islp-cap-4) · [Reamostragem (ISLP cap. 5)](#reamostragem-islp-cap-5) · [Seleção e regularização (ISLP cap. 6)](#seleção-e-regularização-islp-cap-6) · [Modelos não lineares (ISLP cap. 7)](#modelos-não-lineares-islp-cap-7) · [Métodos baseados em árvores (ISLP cap. 8)](#métodos-baseados-em-árvores-islp-cap-8) · [Máquinas de vetores de suporte (ISLP cap. 9)](#máquinas-de-vetores-de-suporte-islp-cap-9) · [Aprendizado profundo (ISLP cap. 10)](#aprendizado-profundo-islp-cap-10) · [Validação de modelos](#validação-de-modelos)
 
 ---
 
@@ -886,6 +886,81 @@ Torna um [kernel](#kernel-e-truque-do-kernel-kernel-kernel-trick) viável com mu
 - **No scikit-learn:** `Nystroem(kernel="rbf", gamma=..., n_components=m)` num `make_pipeline` antes do `LinearSVC`. A alternativa é o `RBFSampler` (*random Fourier features*), que não usa os dados para escolher a base.
 - **Aqui:** no [cap. 9](notebooks/ch09_svm.ipynb) (seção 14), com 500 pontos, a aproximação reproduz o SVM com o kernel radial exato com as 4 features (correlação de 1,0 entre as pontuações no teste). Com as 48 features, o kernel radial não melhora: a AUC do WDO cai para 0,6578, e o log-loss fica 0,0058 acima do da floresta do cap. 8 (2,7 erros-padrão). A explicação mais provável é que, com tantas features pouco informativas, a distância do kernel radial seja dominada por elas ([maldição da dimensionalidade](#maldição-da-dimensionalidade-curse-of-dimensionality)); a validação prefere o γ mínimo, o kernel mais suave.
 - **Cuidado com o corte:** as features do Nyström não são centradas. Com o intercepto penalizado (`LinearSVC`) e C muito pequeno, o intercepto fica perto de zero e não compensa o deslocamento, e o corte em f(x) = 0 sai do lugar: no cap. 9, com C = 0,001, o erro de validação fica entre 49,71% e 55,90% com a AUC quase igual à dos outros C.
+
+## Aprendizado profundo (ISLP cap. 10)
+
+### Rede neural de camada única (*single-layer neural network*) e unidades ocultas (*hidden units*)
+Um modelo $f(X) = \beta_0 + \sum_{k=1}^{K} \beta_k A_k$, em que cada **ativação** $A_k = g(w_{k0} + \sum_j w_{kj} X_j)$ é uma combinação linear dos preditores passada por uma função não linear g. As K ativações formam a **camada oculta**: são K features novas, construídas a partir dos dados em vez de escolhidas à mão, como as funções de base do cap. 7. Na regressão, ajusta-se minimizando o RSS. Com p preditores, são K(p + 1) pesos na camada oculta e K + 1 na saída.
+- **Interações:** mesmo com uma camada só, a não linearidade de g cria interações. Com g(z) = z², dois preditores e duas unidades, dá para obter $\frac{1}{4}(X_1 + X_2)^2 - \frac{1}{4}(X_1 - X_2)^2 = X_1 X_2$ (ver [interação](#interação-sinergia-interaction-e-princípio-hierárquico-hierarchical-principle)). Sem a não linearidade, a rede inteira seria só um modelo linear.
+
+### Função de ativação (*activation function*): sigmoide e ReLU
+A função g aplicada dentro de cada unidade oculta. A **sigmoide**, $g(z) = e^z/(1 + e^z)$, é a mesma da regressão logística e transforma z em um número entre 0 e 1. A **ReLU** (*rectified linear unit*), $g(z) = \max(0, z)$, zera os valores negativos e deixa os positivos passarem; é a escolha padrão hoje, por ser barata de calcular e de derivar. O que importa é que g não seja linear: é ela que dá à rede a capacidade de representar curvas e interações.
+
+### Rede de várias camadas (*multilayer neural network*), softmax e entropia cruzada
+Várias camadas ocultas em sequência: a primeira transforma os X, a segunda transforma as ativações da primeira, e assim por diante. Na classificação com M classes, a camada de saída tem M unidades $Z_m$, convertidas em probabilidades pela [softmax](#logística-multinomial-multinomial-logistic-regression-e-softmax), $f_m(X) = e^{Z_m} / \sum_{l} e^{Z_l}$, e o ajuste minimiza a [entropia cruzada](#log-loss-entropia-cruzada-cross-entropy-e-brier), $-\sum_i \sum_m y_{im} \log f_m(x_i)$.
+- **Exemplo do livro (MNIST, dígitos manuscritos):** 784 pixels de entrada, camadas de 256 e 128 unidades e 10 saídas, num total de 235.146 parâmetros. Com regularização, erra cerca de 2% no teste, contra cerca de 7% da logística multinomial e cerca de 13% da LDA.
+
+### Descida do gradiente (*gradient descent*) e retropropagação (*backpropagation*)
+O ajuste de uma rede minimiza uma função objetivo R(θ) sobre todos os pesos θ. Ela **não é convexa**: tem vários mínimos locais, e a solução depende do ponto de partida. A descida do gradiente começa de pesos aleatórios pequenos e anda, a cada passo, contra o gradiente: $\theta^{m+1} = \theta^m - \rho \nabla R(\theta^m)$, em que ρ é a **taxa de aprendizado**. A **retropropagação** é o jeito de calcular esse gradiente: a regra da cadeia, aplicada da saída para a entrada, camada por camada, aproveitando as contas já feitas na camada seguinte.
+- **Aprender devagar:** um ρ pequeno e poucas iterações são, eles mesmos, uma forma de regularização (ver [parada antecipada](#parada-antecipada-early-stopping)); a mesma ideia do encolhimento no [boosting](#encolhimento-ou-taxa-de-aprendizado-shrinkage-learning-rate).
+
+### Minilotes (*minibatches*), época (*epoch*) e descida do gradiente estocástica (*SGD*)
+Em vez de calcular o gradiente com todas as n observações a cada passo, sorteia-se um **minilote** pequeno (por exemplo, 128 observações) e dá-se um passo com o gradiente dele. Cada passo é mais ruidoso, mas muito mais barato, então cabem muito mais passos no mesmo tempo, e o aprendizado acelera. Uma **época** é o número de passos necessários para percorrer o treino uma vez: com 48.000 observações e lotes de 128, são 375 passos. O ruído dos minilotes ainda pode ajudar a escapar de mínimos locais ruins.
+
+### Regularização de redes: ridge (*weight decay*), dropout e parada antecipada
+Com centenas de milhares de parâmetros, uma rede se ajusta demais ao treino se nada a segurar. Três freios:
+- **Ridge ou lasso nos pesos:** soma-se $\lambda \sum_j \theta_j^2$ (ou $\lambda \sum_j |\theta_j|$) ao objetivo, como no [ridge](#ridge-ridge-regression); na literatura de redes, o ridge se chama *weight decay*.
+- **Dropout:** a cada passo do ajuste, remove-se ao acaso uma fração φ das unidades de uma camada; os pesos das que ficam são multiplicados por 1/(1 − φ) para compensar. Nenhuma unidade pode depender demais de outra específica, o que funciona como uma regularização.
+- **[Parada antecipada](#parada-antecipada-early-stopping):** acompanha-se o erro num conjunto de validação a cada época e para-se quando ele deixa de cair.
+
+### Hiperparâmetros de uma rede (*network tuning*)
+O que se escolhe antes do ajuste, por validação: o número de camadas ocultas e de unidades por camada; a força da regularização (λ do ridge ou do lasso, taxa φ de dropout); e os detalhes da descida do gradiente (taxa de aprendizado, tamanho do minilote, número de épocas, aumento de dados). Com tantas escolhas, o ajuste de uma rede leva tempo e alguma experiência; os modelos dos capítulos anteriores têm um ou dois hiperparâmetros.
+
+### Rede neural convolucional (*convolutional neural network*, CNN)
+Uma rede feita para imagens. Em vez de ligar cada pixel a cada unidade, ela usa **filtros de convolução**: pequenas matrizes (por exemplo, 3 × 3) que percorrem a imagem e respondem forte onde a imagem se parece com o filtro (uma borda, uma textura). Os filtros não são escolhidos à mão: são pesos aprendidos no ajuste. Uma **camada de convolução** aplica muitos filtros e produz muitos **canais** (mapas de características); uma imagem colorida já entra com 3 canais (vermelho, verde e azul). As camadas iniciais detectam formas simples, e as seguintes combinam essas formas em padrões mais complexos. A arquitetura típica alterna convolução e [agrupamento](#agrupamento-pooling), achata o resultado e termina em camadas comuns com softmax.
+- **Pesos compartilhados:** o mesmo filtro é usado em todas as posições da imagem, o que corta drasticamente o número de parâmetros e faz o padrão ser reconhecido onde quer que apareça.
+- **Tamanho fixo:** a rede espera uma entrada de dimensões fixas; imagens de tamanhos diferentes precisam ser redimensionadas antes, no pré-processamento.
+
+### Agrupamento (*pooling*)
+Uma camada que resume cada bloco da imagem num número só. No *max pooling* 2 × 2, cada bloco de 2 × 2 pixels vira o maior valor dele, o que reduz a imagem à metade em cada dimensão. Além de diminuir o tamanho, dá alguma invariância de posição: se o padrão está em algum lugar do bloco, o valor máximo o registra.
+
+### Aumento de dados (*data augmentation*)
+Multiplicar as imagens de treino com distorções aleatórias que não mudam o rótulo: deslocar, girar, ampliar, espelhar, cisalhar. Um gato girado continua um gato. Isso aumenta o treino e protege a rede contra overfitting; o livro compara o efeito a uma regularização do tipo ridge. Na prática, as distorções são geradas na hora, a cada minilote, sem armazenar cópias.
+
+### Classificador pré-treinado (*pretrained classifier*) e congelamento de pesos (*weight freezing*)
+Usar uma rede já treinada num banco de imagens enorme (no livro, a resnet50, treinada no imagenet) para um problema novo. As camadas convolucionais aprenderam a detectar formas gerais, que servem para quase qualquer imagem; mantêm-se esses pesos fixos (**congelados**) e treinam-se só as últimas camadas com os dados novos. Funciona mesmo com poucos dados próprios. A mesma ideia aparece nos [embeddings de palavras](#one-hot-e-embedding-de-palavras-one-hot-encoding-word-embedding) pré-treinados.
+
+### Saco de palavras (*bag-of-words*) e n-gramas
+Um jeito de transformar documentos em features: escolhe-se um dicionário (no livro, as 10.000 palavras mais frequentes) e cada documento vira um vetor de 10.000 posições, com 1 onde a palavra aparece e 0 onde não aparece. Com isso, documentos de qualquer tamanho viram vetores do mesmo tamanho, e quase todas as posições são zero, o que permite armazená-los como matriz esparsa.
+- **O que se perde:** a ordem e o contexto das palavras. "Não é bom" e "é bom, não?" ficam parecidos. O **saco de n-gramas** recupera um pouco disso, contando também pares ou trios de palavras seguidas.
+- **O que não resolve:** grafias diferentes da mesma palavra (erros de digitação, variações) contam como palavras diferentes.
+- **No livro (críticas de filmes do IMDB):** a regressão logística com lasso e uma rede de duas camadas sobre o saco de palavras têm desempenho parecido.
+
+### One-hot e embedding de palavras (*one-hot encoding*, *word embedding*)
+Para que uma rede leia um texto em ordem, cada palavra precisa virar um vetor. O **one-hot** usa um vetor do tamanho do dicionário, com 1 só na posição da palavra: enorme, esparso e sem noção de semelhança (todas as palavras ficam à mesma distância umas das outras). O **embedding** representa cada palavra num espaço de poucas dimensões (por exemplo, 32), em que palavras de uso parecido ficam próximas. A matriz de embedding pode ser aprendida junto com a rede (uma **camada de embedding**) ou vir pronta de um corpus grande, como word2vec ou GloVe, e ficar congelada.
+
+### Rede neural recorrente (*recurrent neural network*, RNN)
+Uma rede para sequências $X_1, \dots, X_L$ (palavras de um documento, dias de uma série). Ela lê um elemento por vez e mantém uma camada oculta que carrega o que já viu: $A_\ell = g(w_0 + W X_\ell + U A_{\ell-1})$, e a saída é $O_\ell = \beta_0 + \beta^\top A_\ell$. Por isso a RNN representa o contexto, ao contrário do saco de palavras: o estado em cada posição depende do que veio antes.
+- **Pesos compartilhados:** W, U e β são os mesmos em todas as posições; a rede não tem um conjunto de pesos para cada passo, e o número de parâmetros não cresce com L.
+- **Uma saída só:** para classificar um documento, só a última saída $O_L$ interessa; as intermediárias são subprodutos.
+- **Limitação:** a RNN simples esquece o começo de sequências longas; o livro a mostra perdendo para o saco de palavras nas críticas de filmes. A [LSTM](#lstm-long-short-term-memory) corrige parte disso.
+
+### LSTM (*long short-term memory*)
+Uma versão da RNN com duas trilhas de memória: a ativação de curto prazo, como na RNN comum, e uma de longo prazo, que a rede aprende quando atualizar e quando preservar. Com isso, informação do começo de uma sequência longa chega ao fim sem se diluir. No livro, nas críticas de filmes, a LSTM fica bem acima da RNN simples e chega perto do saco de palavras.
+
+### RNN em séries temporais e autorregressão (*autoregression*)
+Uma única série longa vira muitas observações: cada janela $v_{t-L}, \dots, v_{t-1}$ é uma sequência de entrada, e o valor seguinte $v_t$ é o alvo, o que dá T − L pares. É a mesma tabela que se monta para ajustar uma **autorregressão** de ordem L por mínimos quadrados; a RNN só processa cada linha em ordem, com os mesmos pesos a cada defasagem. Por isso ela não estima um coeficiente livre por defasagem: os pesos compartilhados impõem uma estrutura aos coeficientes da autorregressão.
+- **No livro (NYSE):** prevendo o volume negociado com as cinco defasagens de volume, retorno e volatilidade, a RNN fica praticamente empatada com a autorregressão linear. Em séries financeiras, com pouco sinal e muito ruído, a flexibilidade a mais costuma render pouco.
+- **Janelas sobrepostas:** janelas vizinhas compartilham quase todos os pontos, então não são observações independentes (ver [retornos sobrepostos](#retornos-sobrepostos-overlapping-returns)). A validação precisa respeitar o tempo.
+- **Relação com o projeto:** o [HAR](#modelo-har-heterogeneous-autoregressive) é uma autorregressão numa série só, com as defasagens agrupadas em médias; a tabela de treino sai do mesmo jeito.
+
+### Quando usar aprendizado profundo
+Redes neurais brilham quando há muitos dados, a relação sinal-ruído é alta (imagens, voz, texto) e interpretar o modelo não é prioridade. Fora disso, modelos mais simples costumam empatar: no exemplo do livro com os salários do beisebol (Hitters), regressão linear, lasso e uma rede neural ficam próximos, e o lasso usa poucas variáveis e é fácil de explicar. A recomendação do livro é a navalha de Occam: se um modelo simples faz o mesmo que um complexo, fica-se com o simples.
+
+### Interpolação, dupla descida (*double descent*) e regularização implícita
+Uma rede grande costuma ser treinada até **interpolar** o treino (erro de treino zero) e, ainda assim, generalizar bem, o que parece contrariar o [trade-off viés-variância](#trade-off-viés-variância-bias-variance-trade-off). O livro ilustra com [splines naturais](#spline-natural-natural-spline) em 20 pontos: o erro de teste cai, sobe até um pico quando o número de parâmetros chega a 20 (o modelo passa exatamente por todos os pontos, do jeito mais sinuoso) e, acima disso, volta a cair. Esse formato é a **dupla descida**.
+- **Por que cai de novo:** com mais parâmetros que pontos, há infinitas soluções de erro zero; escolhendo a de norma mínima (coeficientes pequenos, como no ridge), a curva fica mais suave. A descida do gradiente com taxa de aprendizado pequena, partindo de pesos pequenos, tende a encontrar justamente essa solução: é uma **regularização implícita**.
+- **O que não muda:** o trade-off continua valendo; o número de parâmetros só deixa de ser uma boa medida da flexibilidade. O fenômeno aparece mais com relação sinal-ruído alta; com dados ruidosos, interpolar ainda é overfitting, e uma regularização bem escolhida (ridge, lasso) costuma fazer tão bem ou melhor.
 
 ---
 
