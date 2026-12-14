@@ -2,7 +2,7 @@
 
 Conceitos de mercado, microestrutura e estatística que aparecem neste estudo. Cada um tem o que é, por que importa aqui e onde aparece no repositório. A lista cresce conforme novos conceitos entram no código.
 
-**Sumário:** [Mercado e contratos](#mercado-e-contratos) · [Microestrutura](#microestrutura) · [Retornos e estatística descritiva](#retornos-e-estatística-descritiva) · [Regressão e inferência](#regressão-e-inferência) · [Aprendizado estatístico (ISLP cap. 2)](#aprendizado-estatístico-islp-cap-2) · [Regressão linear (ISLP cap. 3)](#regressão-linear-islp-cap-3) · [Classificação (ISLP cap. 4)](#classificação-islp-cap-4) · [Reamostragem (ISLP cap. 5)](#reamostragem-islp-cap-5) · [Seleção e regularização (ISLP cap. 6)](#seleção-e-regularização-islp-cap-6) · [Modelos não lineares (ISLP cap. 7)](#modelos-não-lineares-islp-cap-7) · [Métodos baseados em árvores (ISLP cap. 8)](#métodos-baseados-em-árvores-islp-cap-8) · [Máquinas de vetores de suporte (ISLP cap. 9)](#máquinas-de-vetores-de-suporte-islp-cap-9) · [Aprendizado profundo (ISLP cap. 10)](#aprendizado-profundo-islp-cap-10) · [Validação de modelos](#validação-de-modelos)
+**Sumário:** [Mercado e contratos](#mercado-e-contratos) · [Microestrutura](#microestrutura) · [Retornos e estatística descritiva](#retornos-e-estatística-descritiva) · [Regressão e inferência](#regressão-e-inferência) · [Aprendizado estatístico (ISLP cap. 2)](#aprendizado-estatístico-islp-cap-2) · [Regressão linear (ISLP cap. 3)](#regressão-linear-islp-cap-3) · [Classificação (ISLP cap. 4)](#classificação-islp-cap-4) · [Reamostragem (ISLP cap. 5)](#reamostragem-islp-cap-5) · [Seleção e regularização (ISLP cap. 6)](#seleção-e-regularização-islp-cap-6) · [Modelos não lineares (ISLP cap. 7)](#modelos-não-lineares-islp-cap-7) · [Métodos baseados em árvores (ISLP cap. 8)](#métodos-baseados-em-árvores-islp-cap-8) · [Máquinas de vetores de suporte (ISLP cap. 9)](#máquinas-de-vetores-de-suporte-islp-cap-9) · [Aprendizado profundo (ISLP cap. 10)](#aprendizado-profundo-islp-cap-10) · [Análise de sobrevivência e dados censurados (ISLP cap. 11)](#análise-de-sobrevivência-e-dados-censurados-islp-cap-11) · [Validação de modelos](#validação-de-modelos)
 
 ---
 
@@ -1024,6 +1024,30 @@ Uma rede grande costuma ser treinada até **interpolar** o treino (erro de trein
 - **Por que cai de novo:** com mais parâmetros que pontos, há infinitas soluções de erro zero; escolhendo a de norma mínima (coeficientes pequenos, como no ridge), a curva fica mais suave. A descida do gradiente com taxa de aprendizado pequena, partindo de pesos pequenos, tende a encontrar justamente essa solução: é uma **regularização implícita**.
 - **O que não muda:** o trade-off continua valendo; o número de parâmetros só deixa de ser uma boa medida da flexibilidade. O fenômeno aparece mais com relação sinal-ruído alta; com dados ruidosos, interpolar ainda é overfitting, e uma regularização bem escolhida (ridge, lasso) costuma fazer tão bem ou melhor.
 - **Aqui:** no [cap. 10](notebooks/ch10_deep_learning.ipynb) (seção 9), com splines naturais em 20 pontos, o formato aparece numa simulação com sinal forte e nos dados (o erro de teste dispara em d = 20 e volta a cair), mas a segunda descida não chega ao melhor modelo com poucos graus de liberdade. Nos dados, o melhor é a reta, e a interpolação de norma mínima erra mais que prever a média (no melhor caso, 59,0 no WDO, contra a variância do alvo de 10,219): com pouco sinal, interpolar é overfitting.
+
+## Análise de sobrevivência e dados censurados (ISLP cap. 11)
+
+### Análise de sobrevivência (*survival analysis*)
+O estudo do **tempo até um evento**: a morte de um paciente, o cancelamento de uma assinatura (*churn*), a inadimplência de um empréstimo, a execução de uma ordem no livro. A dificuldade é que, para parte das observações, o evento ainda não aconteceu quando os dados são coletados: sabe-se só que o tempo é **maior** que o observado (ver [censura](#tempo-de-falha--tempo-de-censura-survival-time-censoring-time)). Por isso não dá para rodar uma regressão comum nos tempos observados; os métodos do capítulo aproveitam a informação parcial que a censura carrega.
+- **Ferramentas do capítulo:** a [curva de Kaplan-Meier](#curva-de-kaplan-meier-kaplan-meier-estimator) para estimar a função de sobrevivência, o teste log-rank para comparar grupos e o modelo de riscos proporcionais de Cox para incluir preditores. No Python, o laboratório do livro usa a biblioteca `lifelines`.
+- **Exemplos fora da medicina:** no varejo e nas assinaturas, o tempo até o cliente cancelar, com os clientes ainda ativos como censurados; no mercado, o tempo até uma ordem limitada ser executada, com as ordens canceladas antes disso como censuradas.
+
+### Tempo de falha × tempo de censura (*survival time*, *censoring time*)
+Cada observação tem dois tempos. O **tempo de falha** (ou de sobrevivência) T é quando o evento acontece; o **tempo de censura** C é quando a observação sai do estudo sem o evento: o paciente se muda, o estudo acaba, o cliente ainda está ativo na data da extração. Só se observa o que vier primeiro, $Y = \min(T, C)$, e o **indicador de status** $\delta$: δ = 1 se o evento foi observado (T ≤ C), δ = 0 se a observação foi censurada. Uma observação censurada diz que T > Y, e só isso. Esse é o caso mais comum, a **censura à direita**.
+- **Hipótese central, censura independente:** os métodos supõem que C é independente de T (dados os preditores). Ela falha se, por exemplo, os pacientes mais doentes abandonam o estudo antes: os que ficam parecem viver mais do que a população, e a sobrevivência sai superestimada. Essa hipótese não se testa com os dados; julga-se pelo modo como foram coletados.
+
+### Por que não descartar os censurados
+Duas saídas tentadoras e erradas: **jogar fora** as observações censuradas ou **tratar o tempo de censura como se fosse o do evento**. Descartar perde a informação de que aquelas observações sobreviveram pelo menos até C e enviesa a amostra para os tempos curtos, porque os tempos longos são justamente os mais censurados (quem dura muito tem mais chance de ainda estar no estudo quando ele acaba). Tratar C como tempo de evento encurta os tempos de propósito. Nos dois casos, a sobrevivência sai subestimada. Os métodos de sobrevivência usam cada observação censurada enquanto ela está sob observação e a retiram do grupo em risco quando sai.
+
+### Curva de Kaplan-Meier (*Kaplan-Meier estimator*)
+A estimativa da **função de sobrevivência** $S(t) = P(T > t)$, a probabilidade de passar do tempo t sem o evento, quando há censura. Ordenam-se os tempos em que houve evento, $d_1 < d_2 < \dots < d_K$; em cada um, $r_k$ é o número de observações **em risco** logo antes (ainda sem evento e ainda não censuradas) e $q_k$ é o número de eventos. A curva é
+
+$\hat S(d_k) = \prod_{j=1}^{k} \frac{r_j - q_j}{r_j}$
+
+A lógica é uma cadeia de probabilidades condicionais: sobreviver até $d_k$ é sobreviver até $d_{k-1}$ e, estando vivo ali, passar por $d_k$. Cada fator usa só quem estava sob observação naquele momento, então os censurados contam nos denominadores enquanto estão no estudo e simplesmente saem quando são censurados.
+- **Como ler:** é uma escada que só desce nos tempos de evento; as censuras não derrubam a curva e costumam ser marcadas com tracinhos. A **mediana de sobrevivência** é o tempo em que a curva cruza 0,5. No fim da curva, com poucos em risco, cada degrau é grande e a estimativa fica imprecisa.
+- **Sem censura:** a curva vira a fração das observações com tempo maior que t, a [função de sobrevivência empírica](#cauda-longa-e-função-de-sobrevivência-heavy-tail-survival-function-ccdf) da microestrutura (lá definida com ≥, aqui com >).
+- **No Python:** `lifelines.KaplanMeierFitter`, com `fit(durations, event_observed)`; `plot_survival_function()` desenha a curva com a banda de confiança.
 
 ---
 
