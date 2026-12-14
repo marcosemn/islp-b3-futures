@@ -1153,7 +1153,7 @@ A **variação quadrática** de um caminho até o tempo t é o limite da soma do
 ## Aprendizado não supervisionado (ISLP cap. 12)
 
 ### Aprendizado não supervisionado (*unsupervised learning*)
-Só há as features $X_1, \dots, X_p$, sem uma resposta Y para prever. O objetivo é descobrir estrutura nos dados: resumi-los em poucas dimensões para visualizar ([PCA](#análise-de-componentes-principais-principal-component-analysis-pca)), encontrar grupos de observações parecidas (*clustering*) ou preencher valores faltantes. Exemplos: segmentar clientes pelo comportamento, agrupar ações que se movem juntas, resumir dezenas de taxas de juros em poucos fatores.
+Só há as features $X_1, \dots, X_p$, sem uma resposta Y para prever. O objetivo é descobrir estrutura nos dados: resumi-los em poucas dimensões para visualizar ([PCA](#análise-de-componentes-principais-principal-component-analysis-pca)), encontrar grupos de observações parecidas ([*clustering*](#agrupamento-clustering)) ou preencher valores faltantes. Exemplos: segmentar clientes pelo comportamento, agrupar ações que se movem juntas, resumir dezenas de taxas de juros em poucos fatores.
 - **A dificuldade:** não há resposta certa para conferir. No aprendizado supervisionado, a validação cruzada diz se o modelo prevê bem; aqui não existe um Y de teste, e a avaliação é mais subjetiva. Por isso esses métodos costumam fazer parte da análise exploratória.
 - **Como pré-processamento:** o resultado pode alimentar um modelo supervisionado, como na [PCR](#regressão-em-componentes-principais-principal-components-regression-pcr), que usa as componentes principais como preditores; aí, sim, a escolha se faz por validação cruzada.
 
@@ -1186,6 +1186,26 @@ Quanto da variação total dos dados cada componente captura. Com as variáveis 
 
 ### Biplot
 O gráfico padrão da PCA com duas componentes: cada observação vira um ponto nas coordenadas dos seus escores $(z_{i1}, z_{i2})$, e cada variável vira uma seta com as suas cargas $(\phi_{j1}, \phi_{j2})$. Setas que apontam para o mesmo lado indicam variáveis correlacionadas; uma observação na direção de uma seta tem valor alto naquela variável. No exemplo do livro (USArrests), as setas de assassinato, assalto e estupro apontam juntas, formando um eixo de criminalidade, e a de população urbana aponta para outro lado, formando um eixo de urbanização.
+
+### Agrupamento (*clustering*)
+Encontrar subgrupos nos dados: observações parecidas no mesmo grupo, diferentes em grupos distintos. Como na [PCA](#análise-de-componentes-principais-principal-component-analysis-pca), não há Y; a diferença é o alvo. A PCA procura poucas **direções** que resumem a variação das variáveis; o agrupamento procura **grupos** entre as observações. Exemplos: segmentar clientes pelo comportamento de uso, separar dias de mercado em regimes, agrupar ações que se movem juntas. Os dois métodos do livro são o [k-means](#k-means-k-means-clustering), em que se fixa o número de grupos K antes, e o agrupamento hierárquico, que monta uma árvore de grupos e deixa escolher K depois.
+- **Decisões pequenas, consequências grandes:** padronizar ou não as variáveis, que medida de distância usar e quantos grupos pedir mudam bastante o resultado, e não há uma resposta certa para conferir. O livro recomenda testar várias escolhas e ver o que se mantém.
+- **Os grupos podem não existir:** o algoritmo sempre devolve K grupos, mesmo em dados sem estrutura nenhuma, e força toda observação a entrar em algum, inclusive outliers. Vale checar se os grupos se repetem ao refazer o agrupamento em subamostras dos dados e tratar o resultado como ponto de partida para investigar, não como verdade.
+
+### K-means (*K-means clustering*)
+Divide as n observações em exatamente K grupos que não se sobrepõem, procurando a divisão em que a **variação dentro dos grupos** é a menor possível. Com a distância euclidiana ao quadrado, o objetivo é minimizar $\sum_{k=1}^{K} \frac{1}{|C_k|} \sum_{i, i' \in C_k} \sum_{j=1}^{p} (x_{ij} - x_{i'j})^2$, que é o mesmo que minimizar a soma das distâncias ao quadrado de cada observação ao **centroide** do seu grupo (o vetor das médias das p variáveis no grupo), multiplicada por 2.
+- **O algoritmo:** (1) sorteia um grupo de 1 a K para cada observação; (2) repete até as atribuições pararem de mudar: (a) calcula o centroide de cada grupo; (b) leva cada observação para o grupo do centroide mais próximo. A cada passo, o objetivo só diminui.
+- **Ótimo local:** testar todas as divisões possíveis é inviável, e o algoritmo para no primeiro ponto em que nada mais melhora, que depende do sorteio inicial. Por isso roda-se várias vezes, com sorteios diferentes, e fica-se com a solução de menor variação dentro dos grupos.
+- **Escala importa:** as observações vão para o centroide mais próximo pela distância euclidiana, então uma variável em escala maior pesa mais. Dividir uma variável por 10 diminui o peso dela na distância e pode mudar os grupos. Com variáveis em unidades diferentes, [padronize](#padronização-standardization) antes, pelo mesmo motivo da [PCA](#escala-das-variáveis-na-pca-scaling) e do [KNN](#knn-k-vizinhos-mais-próximos-k-nearest-neighbors).
+- **Rótulos arbitrários:** o "grupo 1" de uma rodada pode ser o "grupo 3" de outra; o que importa é quem fica junto de quem.
+- **Formato dos grupos:** o k-means tende a achar grupos arredondados e de tamanhos parecidos, e outliers puxam os centroides.
+- **No scikit-learn:** `KMeans(n_clusters=K, n_init=20, random_state=0)`; `labels_` dá o grupo de cada observação, `cluster_centers_` os centroides e `inertia_` a soma das distâncias ao quadrado aos centroides (o objetivo). O padrão atual, `n_init="auto"`, faz uma rodada só com a inicialização `k-means++`; o laboratório do livro usa `n_init=20`.
+
+### Escolha de K no k-means
+Não há resposta objetiva, porque não há Y para validar. A variação dentro dos grupos (`inertia_`) **sempre cai** quando K aumenta, e chega a zero com K = n (cada observação no seu grupo), então ela não serve para escolher K, assim como o erro de treino não serve para escolher a flexibilidade. Dois recursos comuns:
+- **Cotovelo:** a variação dentro dos grupos contra K; escolhe-se o ponto em que a curva dobra e os grupos seguintes passam a reduzir pouco.
+- **Silhueta (*silhouette*):** para cada observação, compara a distância média aos colegas de grupo (a) com a distância média ao grupo vizinho mais próximo (b): $s = (b - a)/\max(a, b)$, de −1 a 1. A média alta indica grupos compactos e bem separados. No scikit-learn, `silhouette_score(X, labels)`.
+- **Na prática:** a escolha também depende do uso. Uma segmentação de clientes com 4 grupos que a equipe consegue entender e acionar pode ser melhor que uma com 9 grupos estatisticamente um pouco mais compactos.
 
 ---
 
