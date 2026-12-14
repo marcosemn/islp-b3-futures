@@ -1188,7 +1188,7 @@ Quanto da variação total dos dados cada componente captura. Com as variáveis 
 O gráfico padrão da PCA com duas componentes: cada observação vira um ponto nas coordenadas dos seus escores $(z_{i1}, z_{i2})$, e cada variável vira uma seta com as suas cargas $(\phi_{j1}, \phi_{j2})$. Setas que apontam para o mesmo lado indicam variáveis correlacionadas; uma observação na direção de uma seta tem valor alto naquela variável. No exemplo do livro (USArrests), as setas de assassinato, assalto e estupro apontam juntas, formando um eixo de criminalidade, e a de população urbana aponta para outro lado, formando um eixo de urbanização.
 
 ### Agrupamento (*clustering*)
-Encontrar subgrupos nos dados: observações parecidas no mesmo grupo, diferentes em grupos distintos. Como na [PCA](#análise-de-componentes-principais-principal-component-analysis-pca), não há Y; a diferença é o alvo. A PCA procura poucas **direções** que resumem a variação das variáveis; o agrupamento procura **grupos** entre as observações. Exemplos: segmentar clientes pelo comportamento de uso, separar dias de mercado em regimes, agrupar ações que se movem juntas. Os dois métodos do livro são o [k-means](#k-means-k-means-clustering), em que se fixa o número de grupos K antes, e o agrupamento hierárquico, que monta uma árvore de grupos e deixa escolher K depois.
+Encontrar subgrupos nos dados: observações parecidas no mesmo grupo, diferentes em grupos distintos. Como na [PCA](#análise-de-componentes-principais-principal-component-analysis-pca), não há Y; a diferença é o alvo. A PCA procura poucas **direções** que resumem a variação das variáveis; o agrupamento procura **grupos** entre as observações. Exemplos: segmentar clientes pelo comportamento de uso, separar dias de mercado em regimes, agrupar ações que se movem juntas. Os dois métodos do livro são o [k-means](#k-means-k-means-clustering), em que se fixa o número de grupos K antes, e o [agrupamento hierárquico](#agrupamento-hierárquico-hierarchical-clustering), que monta uma árvore de grupos e deixa escolher K depois.
 - **Decisões pequenas, consequências grandes:** padronizar ou não as variáveis, que medida de distância usar e quantos grupos pedir mudam bastante o resultado, e não há uma resposta certa para conferir. O livro recomenda testar várias escolhas e ver o que se mantém.
 - **Os grupos podem não existir:** o algoritmo sempre devolve K grupos, mesmo em dados sem estrutura nenhuma, e força toda observação a entrar em algum, inclusive outliers. Vale checar se os grupos se repetem ao refazer o agrupamento em subamostras dos dados e tratar o resultado como ponto de partida para investigar, não como verdade.
 
@@ -1206,6 +1206,33 @@ Não há resposta objetiva, porque não há Y para validar. A variação dentro 
 - **Cotovelo:** a variação dentro dos grupos contra K; escolhe-se o ponto em que a curva dobra e os grupos seguintes passam a reduzir pouco.
 - **Silhueta (*silhouette*):** para cada observação, compara a distância média aos colegas de grupo (a) com a distância média ao grupo vizinho mais próximo (b): $s = (b - a)/\max(a, b)$, de −1 a 1. A média alta indica grupos compactos e bem separados. No scikit-learn, `silhouette_score(X, labels)`.
 - **Na prática:** a escolha também depende do uso. Uma segmentação de clientes com 4 grupos que a equipe consegue entender e acionar pode ser melhor que uma com 9 grupos estatisticamente um pouco mais compactos.
+
+### Agrupamento hierárquico (*hierarchical clustering*)
+Uma alternativa ao k-means que não exige fixar K antes. Na versão aglomerativa (de baixo para cima), cada observação começa como um grupo próprio; calculam-se as $n(n-1)/2$ dissimilaridades entre pares, e, a cada passo, os dois grupos mais parecidos se fundem, até sobrar um só. O registro dessas fusões é o [dendrograma](#dendrograma-dendrogram), e cortá-lo numa altura dá os grupos para qualquer K.
+- **A hipótese da hierarquia:** os grupos com K grupos estão aninhados nos grupos com K − 1: cada grupo de um nível é a união de grupos do nível abaixo. Isso nem sempre vale. No exemplo do livro, num grupo de pessoas de três nacionalidades, homens e mulheres, a melhor divisão em 2 pode ser por sexo e a melhor em 3, por nacionalidade, e essas divisões não se encaixam uma na outra. Nesses casos, o k-means com o K certo pode dar grupos melhores.
+- **Duas escolhas que mudam tudo:** a [ligação](#ligação-linkage-completa-simples-média-e-centroide), que define a distância entre grupos, e a [medida de dissimilaridade](#medida-de-dissimilaridade-dissimilarity-euclidiana--correlação), que define a distância entre observações.
+- **No Python:** `scipy.cluster.hierarchy.linkage(X, method="complete")` monta as fusões, `dendrogram(...)` desenha e `cut_tree(Z, n_clusters=K)` (ou `height=...`) corta; no scikit-learn, `AgglomerativeClustering(n_clusters=K, linkage="complete")`. O laboratório do livro usa `AgglomerativeClustering(distance_threshold=0, n_clusters=None)` para obter a árvore inteira e `ISLP.cluster.compute_linkage` para desenhá-la.
+
+### Dendrograma (*dendrogram*)
+A árvore que registra as fusões do agrupamento hierárquico. As folhas, embaixo, são as observações; cada fusão é uma junção, desenhada na altura da dissimilaridade entre os dois grupos que se fundiram.
+- **Como ler:** a semelhança entre duas observações é dada pela **altura em que os ramos delas se encontram pela primeira vez**: quanto mais baixa a junção, mais parecidas. A proximidade **horizontal** não quer dizer nada: os dois ramos de cada junção podem trocar de lado sem mudar a árvore, então duas folhas vizinhas no desenho podem ser muito diferentes.
+- **Cortar a árvore:** uma linha horizontal na altura t mantém as junções abaixo de t e desfaz as de cima; os ramos que sobram são os grupos. Baixar o corte desfaz mais junções e dá **mais grupos, nunca menos**; se nenhuma junção é atravessada, o número de grupos não muda. Um dendrograma só serve para qualquer número de grupos, de 1 a n.
+- **Inversões:** com a ligação pelo centroide, uma fusão pode acontecer numa altura menor que a de fusões anteriores, e a árvore fica difícil de ler e de cortar. Com as ligações completa, simples e média, as alturas só crescem e o corte se comporta como acima.
+
+### Ligação (*linkage*): completa, simples, média e centroide
+A regra que define a dissimilaridade entre dois **grupos**, a partir das dissimilaridades entre as observações deles:
+- **Completa:** a **maior** distância entre uma observação de um grupo e uma do outro.
+- **Simples:** a **menor** dessas distâncias. Tende a produzir grupos alongados, em corrente, que vão agregando uma observação de cada vez.
+- **Média:** a média de todas as distâncias entre pares dos dois grupos.
+- **Centroide:** a distância entre os centroides dos dois grupos. Pode gerar [inversões](#dendrograma-dendrogram) no dendrograma.
+
+As ligações completa e média costumam dar dendrogramas mais equilibrados e são as preferidas na prática. Os mesmos dados podem gerar árvores bem diferentes conforme a ligação.
+
+### Medida de dissimilaridade (*dissimilarity*): euclidiana × correlação
+O que significa duas observações serem parecidas. A **distância euclidiana** junta observações com valores próximos em todas as variáveis. A **distância por correlação** junta observações cujos perfis sobem e descem juntos, mesmo que em níveis muito diferentes: duas observações são próximas se a correlação entre os vetores das suas variáveis é alta.
+- **Exemplo do livro (compras num site):** com a distância euclidiana, os clientes que compram pouco ficam juntos, por terem vetores de compras perto de zero; com a correlação, ficam juntos os clientes com as mesmas preferências, comprem pouco ou muito.
+- **Escala:** como no [k-means](#k-means-k-means-clustering), a variável em escala maior domina a distância. No mesmo exemplo, meias são compradas em quantidade muito maior que computadores e dominariam a distância euclidiana; [padronizar](#padronização-standardization) cada item dá a eles o mesmo peso. Se a diferença de escala tem significado, como o gasto em reais, pode fazer sentido não padronizar.
+- **No mercado:** para agrupar ações pelos movimentos, a distância por correlação dos retornos é a escolha natural, porque o que interessa é andar junto, não ter o mesmo nível de preço.
 
 ---
 
