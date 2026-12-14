@@ -4,6 +4,7 @@ matplotlib==3.11.2
 statsmodels==0.15.0
 scipy==1.16.3
 scikit-learn==1.9.1
+lifelines==0.30.3
 ISLP==0.6.0
 pyarrow==26.0.1
 requests==2.34.2
