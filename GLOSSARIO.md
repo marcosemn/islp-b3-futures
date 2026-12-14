@@ -1029,7 +1029,7 @@ Uma rede grande costuma ser treinada até **interpolar** o treino (erro de trein
 
 ### Análise de sobrevivência (*survival analysis*)
 O estudo do **tempo até um evento**: a morte de um paciente, o cancelamento de uma assinatura (*churn*), a inadimplência de um empréstimo, a execução de uma ordem no livro. A dificuldade é que, para parte das observações, o evento ainda não aconteceu quando os dados são coletados: sabe-se só que o tempo é **maior** que o observado (ver [censura](#tempo-de-falha--tempo-de-censura-survival-time-censoring-time)). Por isso não dá para rodar uma regressão comum nos tempos observados; os métodos do capítulo aproveitam a informação parcial que a censura carrega.
-- **Ferramentas do capítulo:** a [curva de Kaplan-Meier](#curva-de-kaplan-meier-kaplan-meier-estimator) para estimar a função de sobrevivência, o teste log-rank para comparar grupos e o modelo de riscos proporcionais de Cox para incluir preditores. No Python, o laboratório do livro usa a biblioteca `lifelines`.
+- **Ferramentas do capítulo:** a [curva de Kaplan-Meier](#curva-de-kaplan-meier-kaplan-meier-estimator) para estimar a função de sobrevivência, o [teste log-rank](#teste-log-rank-log-rank-test) para comparar grupos e o [modelo de riscos proporcionais de Cox](#modelo-de-riscos-proporcionais-de-cox-cox-proportional-hazards-model) para incluir preditores. No Python, o laboratório do livro usa a biblioteca `lifelines`.
 - **Exemplos fora da medicina:** no varejo e nas assinaturas, o tempo até o cliente cancelar, com os clientes ainda ativos como censurados; no mercado, o tempo até uma ordem limitada ser executada, com as ordens canceladas antes disso como censuradas.
 
 ### Tempo de falha × tempo de censura (*survival time*, *censoring time*)
@@ -1048,6 +1048,34 @@ A lógica é uma cadeia de probabilidades condicionais: sobreviver até $d_k$ é
 - **Como ler:** é uma escada que só desce nos tempos de evento; as censuras não derrubam a curva e costumam ser marcadas com tracinhos. A **mediana de sobrevivência** é o tempo em que a curva cruza 0,5. No fim da curva, com poucos em risco, cada degrau é grande e a estimativa fica imprecisa.
 - **Sem censura:** a curva vira a fração das observações com tempo maior que t, a [função de sobrevivência empírica](#cauda-longa-e-função-de-sobrevivência-heavy-tail-survival-function-ccdf) da microestrutura (lá definida com ≥, aqui com >).
 - **No Python:** `lifelines.KaplanMeierFitter`, com `fit(durations, event_observed)`; `plot_survival_function()` desenha a curva com a banda de confiança.
+
+### Teste log-rank (*log-rank test*)
+Testa se dois grupos têm a mesma curva de sobrevivência. **H₀: as funções de sobrevivência dos dois grupos são iguais.** Em cada tempo de evento $d_k$, monta-se uma tabela 2 × 2 (grupo × morreu ou não): há $r_{1k}$ e $r_{2k}$ em risco nos grupos 1 e 2 e $q_k$ eventos no total, $q_{1k}$ deles no grupo 1. Se H₀ for verdadeira, os eventos se repartem entre os grupos na proporção de quem está em risco, e o esperado no grupo 1 é $E(q_{1k}) = q_k \, r_{1k}/r_k$. A estatística soma, em todos os tempos de evento, o observado menos o esperado e divide pelo desvio-padrão:
+
+$W = \dfrac{\sum_k \left(q_{1k} - E(q_{1k})\right)}{\sqrt{\sum_k \mathrm{Var}(q_{1k})}}$
+
+Com amostras grandes, W segue aproximadamente uma normal padrão sob H₀ (W² segue uma qui-quadrado com 1 grau de liberdade), e daí sai o [p-valor](#p-valor-p-value); com amostras pequenas, dá para obtê-lo por [permutação](#teste-de-permutação-permutation-test) dos rótulos dos grupos.
+- **Por que funciona com censura:** cada tabela usa só quem estava em risco naquele momento, como a [curva de Kaplan-Meier](#curva-de-kaplan-meier-kaplan-meier-estimator).
+- **Limitação:** dá o mesmo peso a todos os tempos de evento e tem mais poder quando um grupo tem risco maior o tempo todo. Se as curvas se cruzam, as diferenças de sinal oposto se cancelam e o teste pode não ver nada.
+- **No Python:** `lifelines.statistics.logrank_test(T_A, T_B, event_observed_A=..., event_observed_B=...)`.
+
+### Função de risco (*hazard function*)
+A taxa instantânea de evento no tempo t entre quem chegou até t sem o evento: $h(t) = \lim_{\Delta t \to 0} P(t < T \le t + \Delta t \mid T > t)/\Delta t$. Em tempo discreto, é a fração dos que estavam em risco no período t que tiveram o evento nele; no churn, a taxa de cancelamento no mês t entre os clientes que chegaram ativos ao mês t.
+- **Ligação com a sobrevivência:** a densidade de T é $f(t) = h(t)\,S(t)$ (ter o evento em t é chegar vivo a t e ter o evento ali), e $S(t) = \exp\left(-\int_0^t h(u)\,du\right)$. Conhecer uma das três funções é conhecer as outras.
+- **Formatos:** risco decrescente (quem sobrevive ao começo tende a durar, como o churn alto nos primeiros meses), crescente (desgaste) ou em banheira (alto no começo e no fim). Risco constante é a distribuição exponencial, sem memória (a versão discreta é a [distribuição geométrica](#distribuição-geométrica-geometric-distribution)).
+- **Na verossimilhança:** uma observação com evento contribui com $f(y_i)$; uma censurada, com $S(y_i)$, a chance de ter passado de $y_i$. É assim que a censura entra na [máxima verossimilhança](#máxima-verossimilhança-maximum-likelihood).
+
+### Modelo de riscos proporcionais de Cox (*Cox proportional hazards model*)
+Um modelo para o risco em função dos preditores:
+
+$h(t \mid x_i) = h_0(t) \exp\left(\sum_{j=1}^{p} x_{ij} \beta_j\right)$
+
+O **risco basal** $h_0(t)$ é o risco de quem tem todos os x iguais a zero, e o modelo **não supõe nada sobre o formato dele**: pode ser qualquer curva no tempo. Não há intercepto, porque ele seria absorvido por $h_0(t)$.
+- **A premissa: riscos proporcionais.** Aumentar $x_j$ em uma unidade, com os outros preditores fixos, **multiplica o risco por $e^{\beta_j}$, no mesmo fator em todos os tempos t**. A razão de riscos entre duas observações, $\exp\left(\sum_j (x_{ij} - x_{i'j})\beta_j\right)$, não depende de t: as curvas de risco de dois pacientes são proporcionais. É a única hipótese sobre a forma do risco; ela falha quando o efeito de um preditor muda com o tempo (um tratamento que ajuda no começo e deixa de ajudar depois). Além dela, vale a hipótese de [censura independente](#tempo-de-falha--tempo-de-censura-survival-time-censoring-time), comum a todos os métodos do capítulo.
+- **Interpretação:** $e^{\beta_j}$ é a **razão de riscos** (*hazard ratio*), o análogo da [razão de chances](#chance-odds-log-da-chance-logit-e-razão-de-chances-odds-ratio) da logística. β > 0 aumenta o risco e encurta a sobrevivência; $e^{\beta_j} = 1{,}5$ quer dizer que cada unidade a mais de $x_j$ traz 50% mais risco, em qualquer momento.
+- **Ajuste pela verossimilhança parcial:** em cada tempo de evento, compara-se o risco de quem teve o evento com o de todos que estavam em risco naquele momento: $PL(\beta) = \prod_{i:\,\delta_i = 1} \frac{\exp(\sum_j x_{ij}\beta_j)}{\sum_{i':\,y_{i'} \ge y_i} \exp(\sum_j x_{i'j}\beta_j)}$. O $h_0(t)$ se cancela em cada fração, então β se estima sem nunca especificá-lo.
+- **Testes:** [Wald](#teste-de-wald-wald-test), [razão de verossimilhança](#teste-de-razão-de-verossimilhança-likelihood-ratio-test) e **escore**, que usa a inclinação da verossimilhança parcial em β = 0, sem precisar ajustar o modelo. **Com um único preditor binário, o teste de escore é exatamente o [teste log-rank](#teste-log-rank-log-rank-test)**: o log-rank é um caso particular do modelo de Cox.
+- **Como verificar a premissa:** as curvas de Kaplan-Meier dos grupos não devem se cruzar, e as curvas de $\log(-\log \hat S(t))$ por grupo devem ser aproximadamente paralelas. No `lifelines`, `CoxPHFitter().fit(df, duration_col=..., event_col=...)`, `print_summary()` para os $e^{\beta}$ e `check_assumptions(df)` para os testes da premissa.
 
 ---
 
