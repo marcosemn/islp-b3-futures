@@ -1059,6 +1059,7 @@ $W = \dfrac{\sum_k \left(q_{1k} - E(q_{1k})\right)}{\sqrt{\sum_k \mathrm{Var}(q_
 Com amostras grandes, W segue aproximadamente uma normal padrão sob H₀ (W² segue uma qui-quadrado com 1 grau de liberdade), e daí sai o [p-valor](#p-valor-p-value); com amostras pequenas, dá para obtê-lo por [permutação](#teste-de-permutação-permutation-test) dos rótulos dos grupos.
 - **Por que funciona com censura:** cada tabela usa só quem estava em risco naquele momento, como a [curva de Kaplan-Meier](#curva-de-kaplan-meier-kaplan-meier-estimator).
 - **Limitação:** dá o mesmo peso a todos os tempos de evento e tem mais poder quando um grupo tem risco maior o tempo todo. Se as curvas se cruzam, as diferenças de sinal oposto se cancelam e o teste pode não ver nada.
+- **Ligação com o Cox:** com um único preditor binário (o grupo), o teste de escore do [modelo de Cox](#modelo-de-riscos-proporcionais-de-cox-cox-proportional-hazards-model) é exatamente o teste log-rank. O log-rank é um caso particular do Cox, que estende a comparação para vários preditores, contínuos inclusive.
 - **No Python:** `lifelines.statistics.logrank_test(T_A, T_B, event_observed_A=..., event_observed_B=...)`.
 
 ### Função de risco (*hazard function*)
