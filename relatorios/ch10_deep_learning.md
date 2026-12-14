@@ -1,6 +1,6 @@
 # Cap. 10: Aprendizado profundo aplicado a WDO e WIN
 
-**Amostra:** 32 pregões, de 20/10 a 04/12/2026, barras de 1 minuto do vencimento principal de WDO e WIN. Todas as escolhas usam o treino (20/10 a 19/11, 22 pregões); o teste (23/11 a 04/12, 10 pregões) só confere. **Versão:** 13/12/2026. **Detalhamento e código:** [notebook do cap. 10](../notebooks/ch10_deep_learning.ipynb). **Dados:** pregões e hashes em [dados_usados.csv](dados_usados.csv). **Conceitos:** [glossário](../GLOSSARIO.md#aprendizado-profundo-islp-cap-10).
+**Amostra:** 32 pregões, de 20/10 a 04/12/2026, barras de 1 minuto do vencimento principal de WDO e WIN. Todas as escolhas usam o treino (20/10 a 19/11, 22 pregões); o teste (23/11 a 04/12, 10 pregões) só confere. **Versão:** 14/12/2026. **Detalhamento e código:** [notebook do cap. 10](../notebooks/ch10_deep_learning.ipynb). **Dados:** pregões e hashes em [dados_usados.csv](dados_usados.csv). **Conceitos:** [glossário](../GLOSSARIO.md#aprendizado-profundo-islp-cap-10).
 
 ---
 
@@ -19,16 +19,22 @@ A parada antecipada basta: com a época escolhida nos 5 últimos pregões do tre
 Ela ganha da autorregressão por mínimos quadrados quando a janela é longa, porque esta se ajusta ao ruído das defasagens distantes (com 60 minutos, 15,18% contra 7,78% no WIN). Contra a autorregressão com ridge, empata, como no exemplo da NYSE do livro: +0,44 ponto no WDO e −0,04 no WIN, com erros-padrão de 0,48 e 0,49 ([A4](#a4-a-autorregressão-notebook-seção-4), [A5](#a5-rede-recorrente-notebook-seção-5) e [A7](#a7-comparação-no-teste-notebook-seção-7)).
 
 **5. A LSTM, o modelo mais profundo, prevê melhor que a RNN?**
-Não nestes dados. Ela usa mais memória que a RNN, mas a diferença no teste muda de sinal de um ativo para o outro: −0,19 ponto no WDO e +0,52 no WIN, com erros-padrão de 0,16 e 0,35. A escolha da LSTM, e como ela funciona, estão na seção [O modelo mais profundo](#o-modelo-mais-profundo-por-que-a-lstm-e-como-ela-funciona) ([A6](#a6-lstm-notebook-seção-6) e [A7](#a7-comparação-no-teste-notebook-seção-7)).
+Não nestes dados. Ela usa mais memória que a RNN, mas a diferença no teste muda de sinal de um ativo para o outro: −0,19 ponto no WDO e +0,52 no WIN, com erros-padrão de 0,16 e 0,35. A escolha da LSTM, e como ela funciona, estão na seção [O modelo mais profundo](#o-modelo-mais-profundo-por-que-a-lstm-e-como-ela-funciona) ([A6](#a6-lstm-notebook-seção-6) e [A7](#a7-comparação-no-teste-notebook-seção-7)). Nos horizontes de 15 e 30 minutos, também não há vencedor claro entre as duas ([A10](#a10-volatilidade-dos-próximos-15-e-30-minutos-notebook-seção-10)).
 
-**6. Algum modelo de sequência passa o HAR da amplitude?**
-Não. A RNN fica 0,44 e 1,21 ponto abaixo dele, e a LSTM, 0,63 e 0,68; no WIN, as diferenças chegam a 2 erros-padrão ou mais. O que melhora a previsão segue sendo a forma de resumir a memória, e não a flexibilidade do modelo ([A7](#a7-comparação-no-teste-notebook-seção-7)).
+**6. No minuto seguinte, algum modelo de sequência passa o HAR da amplitude?**
+Não. A RNN fica 0,44 e 1,21 ponto abaixo dele, e a LSTM, 0,63 e 0,68; no WIN, as diferenças chegam a 2 erros-padrão ou mais. No minuto seguinte, o que melhora a previsão segue sendo a forma de resumir a memória, e não a flexibilidade do modelo ([A7](#a7-comparação-no-teste-notebook-seção-7)). Na volatilidade dos próximos 30 minutos do WIN, o quadro muda (pergunta 9).
 
 **7. O que cada modelo lembra do passado?**
 A RNN, quase só os últimos 10 minutos (de 93,2% a 98,7% do peso); a LSTM, mais (68,7% e 91,3% nos últimos 10); a autorregressão com ridge espalha o peso pela hora inteira; o HAR combina os últimos minutos com uma média de 30 ([A8](#a8-a-memória-de-cada-modelo-notebook-seção-8)).
 
 **8. A dupla descida aparece nestes dados?**
 O formato aparece: o erro de teste dispara quando a spline interpola os 20 pontos e volta a cair depois. Mas a interpolação de norma mínima fica muito pior que a reta, e até que prever a média: com pouco sinal, interpolar é sobreajuste ([A9](#a9-dupla-descida-notebook-seção-9)).
+
+**9. Em horizontes mais longos, as redes passam o HAR?**
+No WIN, sim. Na volatilidade dos próximos 30 minutos, a LSTM tem R² no teste de 52,28%, contra 47,21% do HAR com o mesmo horário das redes: +5,07 pontos, com erro-padrão de 1,43 e erro menor em 9 de 10 pregões. A QLIKE e a validação vão na mesma direção. O ganho não vem de memória mais longa nem de uma informação que se possa somar ao HAR: nenhuma extensão linear dele passa de 47,76%. No WDO, não: as redes ficam abaixo do HAR, que já tem R² de 58,37% e 61,77% ([A10](#a10-volatilidade-dos-próximos-15-e-30-minutos-notebook-seção-10)).
+
+**10. Para que serve essa previsão, se a direção não é previsível?**
+Para dimensionar a posição. Com o tamanho inversamente proporcional à volatilidade prevista pelo HAR, o risco realizado varia bem menos que com tamanho fixo (desvio-padrão de log ρ de 27,50% a 33,78%, contra 42,98% a 47,66%) e fica perto do nível planejado mesmo quando o mercado muda: no WDO, 4,85% acima, contra 28,66% com tamanho fixo. O risco passa do dobro do planejado em no máximo 3,90% dos minutos, contra até 18,15%. As redes melhoram o dimensionamento no WIN e o pioram no WDO ([A11](#a11-dimensionamento-pela-volatilidade-notebook-seção-103)).
 
 ---
 
@@ -44,6 +50,8 @@ O formato aparece: o erro de teste dispara quando a spline interpola os 20 ponto
 8. **Memória** medida com janelas de 60 minutos: nas redes, a média do valor absoluto da derivada da previsão em relação a cada entrada padronizada, nas janelas completas do teste; na autorregressão com ridge, o valor absoluto dos coeficientes padronizados; no HAR, o peso implícito de cada minuto da amplitude.
 9. **Dupla descida** com splines naturais (`ISLP.transforms.NaturalSpline`) em 20 pontos sorteados, 100 sorteios; acima de 20 graus de liberdade, a solução de norma mínima (pseudoinversa). Mediana entre os sorteios, porque a extrapolação de poucos sorteios domina a média.
 10. **Erros-padrão:** as diferenças de R² e de log-loss no teste vêm com bootstrap por pregões do teste (cap. 5), com 2.000 reamostragens. Há um único período de teste, de 10 pregões: diferenças de 1 a 2 erros-padrão são indícios, e não provas.
+11. **Horizontes (seção 10):** o alvo é a volatilidade realizada dos próximos 15 e 30 minutos (`vol_fwd_h`, a raiz da média dos retornos de 1 minuto ao quadrado, em bps, sem atravessar a noite), como nos caps. 6 a 8. A RNN e a LSTM têm janela de 60 minutos e o mesmo protocolo das seções 5 e 6, ajustadas no alvo de cada horizonte. As referências são o HAR da amplitude, o HAR com o horário em faixas (o mesmo das redes), o HAR com o horário curvo do cap. 7 e só o horário curvo. Os alvos de minutos vizinhos se sobrepõem; o bootstrap por pregões leva isso em conta.
+12. **Dimensionamento (seção 10.3):** a posição aberta no minuto t tem tamanho inversamente proporcional à volatilidade prevista para os h minutos seguintes, e o risco realizado dela é proporcional a ρ = volatilidade realizada ÷ prevista. O nível planejado é a média de log ρ no treino, com as previsões do próprio modelo; no teste, mede-se a variação do risco (o desvio-padrão de log ρ), o nível em relação ao planejado e a frequência de risco acima do dobro do planejado. Não há custos de transação nem limites de posição: a medida é só do risco.
 
 ---
 
@@ -71,7 +79,7 @@ $$
 
 (σ é a sigmoide e ⊙, o produto elemento a elemento). A célula é atualizada por **soma**, e não por uma nova multiplicação por U como na RNN. Quando o portão de esquecer fica perto de 1, a informação de um minuto antigo atravessa a janela quase intacta, e o gradiente também. Para quem conhece volatilidade: com $f_\ell = \lambda$ e $i_\ell = 1 - \lambda$ fixos, a célula é exatamente uma **média móvel exponencial** (EWMA) de $\tilde c$. Na LSTM, o fator de decaimento é aprendido e muda a cada minuto conforme o que entra; a rede pode, por exemplo, reter um choque grande por mais tempo e esquecer depressa um minuto calmo. A saída usa o estado no fim da janela, como na RNN. São 4 conjuntos de pesos no lugar de 1, por isso cerca de 4 vezes os parâmetros da RNN com as mesmas unidades.
 
-**O que se viu aqui.** A LSTM de fato lembra mais: concentra menos peso nos últimos 10 minutos que a RNN, e o resultado dela muda de 30 para 60 minutos de janela, enquanto o da RNN fica idêntico. Mas a memória extra não vira previsão melhor: contra a RNN, a LSTM perde por pouco no WDO e ganha por pouco no WIN, sem significância, e nenhuma das duas passa o HAR da amplitude ([A6](#a6-lstm-notebook-seção-6) a [A8](#a8-a-memória-de-cada-modelo-notebook-seção-8)).
+**O que se viu aqui.** A LSTM de fato lembra mais: concentra menos peso nos últimos 10 minutos que a RNN, e o resultado dela muda de 30 para 60 minutos de janela, enquanto o da RNN fica idêntico. Mas a memória extra não vira previsão melhor: contra a RNN, a LSTM perde por pouco no WDO e ganha por pouco no WIN, sem significância, e nenhuma das duas passa o HAR da amplitude ([A6](#a6-lstm-notebook-seção-6) a [A8](#a8-a-memória-de-cada-modelo-notebook-seção-8)). Na volatilidade dos próximos 30 minutos, a LSTM olha ainda mais para trás, e as duas redes passam o HAR no WIN; mas a RNN, de memória curta, também passa, e entre as duas, de novo, não há vencedor claro ([A10](#a10-volatilidade-dos-próximos-15-e-30-minutos-notebook-seção-10)).
 
 ---
 
@@ -152,6 +160,42 @@ Cada família com as escolhas da validação: no WDO, a autorregressão com ridg
 
 ![Dupla descida com splines naturais](../figures/ch10_dupla_descida.png)
 
+### A10. Volatilidade dos próximos 15 e 30 minutos (notebook, seção 10)
+
+| R² no teste (%) | WDO, 15 min | WDO, 30 min | WIN, 15 min | WIN, 30 min |
+|---|---|---|---|---|
+| HAR da amplitude | 58,37 | 61,77 | 40,16 | 39,33 |
+| HAR + horário em faixas (o das redes) | 58,72 | 62,47 | 44,33 | 47,21 |
+| HAR + horário curvo (cap. 7) | 58,54 | 62,00 | 44,51 | 45,81 |
+| Melhor extensão linear do HAR (seção 10.1) | 59,06 | 62,41 | 44,76 | 47,76 |
+| RNN, L = 60 | 54,73 | 61,34 | 42,96 | 50,85 |
+| LSTM, L = 60 | 56,14 | 54,83 | 45,60 | 52,28 |
+
+- **No WIN, em 30 minutos, as redes passam todos os modelos lineares:** sobre o HAR com o horário em faixas, a mesma informação de horário que elas recebem, a LSTM ganha 5,07 pontos (erro-padrão de 1,43) e a RNN, 3,64 (erro-padrão de 1,83), as duas com erro menor em 9 de 10 pregões. A QLIKE confirma: a da LSTM fica 0,044 abaixo da do HAR (erro-padrão de 0,010), menor em todos os 10 pregões, enquanto o horário quase não a muda. A validação vai na mesma direção (69,27% e 68,50%, contra 65,31%). Em 15 minutos, a vantagem some (+1,26 ponto da LSTM, erro-padrão de 1,27).
+- **No WDO, as redes perdem:** em 15 minutos, a RNN fica 3,64 pontos abaixo do HAR e a LSTM, 2,23 (erros-padrão de 0,88 e 0,85; erro menor em 1 e 2 de 10 pregões). Em 30, a RNN empata (−0,43 ponto), e a LSTM cai 6,94 pontos, com uma das 5 sementes em 37,70%.
+- **O ganho no WIN não vem de uma informação a mais:** somar ao HAR com o horário curvo as médias da amplitude de 60 minutos e do pregão, as médias do volume, as médias de 1 a 60 minutos de todas as séries das janelas ou o retorno com sinal, ou passá-lo para a escala log, leva o teste a no máximo 47,76%. O retorno com sinal até piora o teste (38,25%), embora melhore a validação em três dos quatro casos.
+- **Nem da memória longa:** com o horizonte, todos os modelos olham mais para trás (a LSTM do WDO deixa 68,7% do peso nos últimos 10 minutos no alvo de 1 minuto e 27,6% no de 30), mas a RNN, que deixa 99,7% do peso nos últimos 30 minutos, também passa os modelos lineares no WIN. O que sobra é uma combinação não linear dos minutos passados, que as redes aprendem e o HAR não representa.
+- **LSTM × RNN segue sem vencedor:** a LSTM fica acima em três dos quatro casos (até +2,64 pontos) e 6,51 abaixo no WDO em 30 minutos (erro-padrão de 2,37).
+
+### A11. Dimensionamento pela volatilidade (notebook, seção 10.3)
+
+| Próximos 30 minutos, no teste (WDO / WIN) | Variação do risco: desvio-padrão de log ρ (%) | Nível em relação ao planejado (%) | Minutos com risco acima do dobro do planejado (%) |
+|---|---|---|---|
+| Tamanho fixo | 42,98 / 43,66 | +28,69 / +6,61 | 15,25 / 6,76 |
+| Só o horário curvo | 35,37 / 32,67 | +28,57 / +6,58 | 9,56 / 3,65 |
+| HAR da amplitude | 27,50 / 30,77 | +6,21 / +5,00 | 1,65 / 3,09 |
+| HAR + horário curvo (cap. 7) | 27,30 / 29,78 | +7,00 / +5,17 | 1,69 / 2,00 |
+| RNN | 28,74 / 28,21 | +7,75 / +4,46 | 2,31 / 1,98 |
+| LSTM | 30,95 / 27,99 | +5,78 / +4,88 | 2,63 / 2,00 |
+
+- **Dimensionar pelo HAR deixa o risco muito mais estável que o tamanho fixo:** nos dois horizontes, a variação do risco cai de 42,98% a 47,66% para 27,50% a 33,78% (de 12,89 a 15,88 pontos, com erros-padrão de 2,01 a 2,70).
+- **E acompanha o nível do mercado:** o teste do WDO foi mais agitado que o treino, e, com tamanho fixo, o risco típico ficou 28,66% (15 minutos) e 28,69% (30) acima do planejado; com o HAR, 4,85% e 6,21%. Só o horário não resolve isso (28,56% e 28,57%), porque não acompanha o nível do dia.
+- **Os estouros grandes caem:** no WDO em 15 minutos, o risco passou do dobro do planejado em 18,15% dos minutos com tamanho fixo e em 2,38% com o HAR.
+- **As redes dimensionam melhor no WIN e pior no WDO, como no R²:** no WIN em 30 minutos, tiram 2,56 (RNN) e 2,78 pontos (LSTM) da variação do HAR (erros-padrão de 0,58 e 0,52), contra 0,99 do horário curvo (erro-padrão de 0,59); no WDO, aumentam a variação de 1,06 a 3,45 pontos.
+- **Por horário:** com tamanho fixo, a primeira hora do WDO carrega quase o dobro do risco planejado; com o HAR, todas as faixas ficam muito mais perto do planejado. No WIN, todas as regras ficam acima do planejado entre 9h30 e 10h.
+
+![Risco realizado em relação ao planejado, por faixa de horário](../figures/ch10_dimensionamento.png)
+
 ---
 
 ## Apêndice técnico
@@ -171,13 +215,15 @@ Cada família com as escolhas da validação: no WDO, a autorregressão com ridg
 | A7 | Comparação | L e λ escolhidos pela validação; diferença de R² com bootstrap de pregões (2.000 reamostragens) e pregões com erro menor |
 | A8 | Memória | `torch.autograd` (derivada da previsão em relação às janelas completas do teste, L = 60, média das 5 sementes); coeficientes padronizados do `Ridge`; pesos implícitos do HAR |
 | A9 | Dupla descida | `NaturalSpline(df=d)` do ISLP e `numpy.linalg.pinv`, com d de 1 a 60, 20 pontos e 100 sorteios em paralelo |
+| A10 | Horizontes | alvos `vol_fwd_15` e `vol_fwd_30` (`src/dataset.py`); RNN e LSTM com L = 60 por `ajustar_sequencias(..., jan, ys)`; horário curvo por `NaturalSpline` do minuto, com 2 (WDO) e 8 (WIN) graus de liberdade; QLIKE = log f + σ²/f, com piso de 0,1 bp; HAR em log com a correção de Duan; memória por `torch.autograd`, como em A8 |
+| A11 | Dimensionamento | ρ = volatilidade realizada ÷ prevista, com piso de 0,1 bp; nível planejado = média de log ρ no treino; erro-padrão da diferença de desvio-padrão de log ρ por bootstrap de pregões (2.000 reamostragens) |
 
 **Bibliotecas.** PyTorch 2.15.0 (CPU), ISLP 0.6.0, scikit-learn 1.9.1, scipy 1.16.3, joblib 1.6.0, numpy 2.5.5, pandas 2.3.3, matplotlib 3.11.2. Sementes fixas em todos os sorteios. As redes são ajustadas em paralelo (`joblib`), uma por processo, com um núcleo cada (`torch.set_num_threads(1)`).
 
 **Verificações feitas.**
 - `tests/test_redes.py`: as janelas ficam em ordem no tempo, não atravessam trechos de negociação e marcam as posições que faltam; o número de parâmetros da rede densa segue a conta do livro; a RNN e a LSTM aprendem uma autorregressão de ordem 1 simulada, com R² perto do máximo teórico; o ajuste é reproduzível com a mesma semente; parar na época e de um ajuste mais longo dá a mesma rede que ajustar e épocas, o que o notebook usa para ler o teste época a época; a classificação devolve probabilidades.
 - O HAR da amplitude por mínimos quadrados reproduz o R² no teste dos caps. 6 a 9 (19,36% no WDO e 16,39% no WIN).
-- Duas execuções completas do notebook dão as mesmas saídas.
+- Quatro execuções completas do notebook dão as mesmas saídas nas seções 1 a 9; a seção 10 dá as mesmas saídas no notebook e num protótipo separado.
 - Todas as escolhas usam só o treino; o teste só entra nas tabelas de resultado e nas curvas por época, que servem só para conferir.
 - Escolhas no limite das grades: a validação da rede de várias camadas no WDO para na 2ª época de 60; a validação do lab da RNN no WDO escolhe a 40ª época, a última; e o λ do ridge da autorregressão com L = 5 no WIN é o menor da grade (1), praticamente sem penalidade. As demais escolhas ficam no interior.
 
