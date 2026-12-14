@@ -1153,8 +1153,9 @@ A **variação quadrática** de um caminho até o tempo t é o limite da soma do
 ## Aprendizado não supervisionado (ISLP cap. 12)
 
 ### Aprendizado não supervisionado (*unsupervised learning*)
-Só há as features $X_1, \dots, X_p$, sem uma resposta Y para prever. O objetivo é descobrir estrutura nos dados: resumi-los em poucas dimensões para visualizar ([PCA](#análise-de-componentes-principais-principal-component-analysis-pca)), encontrar grupos de observações parecidas ([*clustering*](#agrupamento-clustering)) ou preencher valores faltantes. Exemplos: segmentar clientes pelo comportamento, agrupar ações que se movem juntas, resumir dezenas de taxas de juros em poucos fatores.
+Só há as features $X_1, \dots, X_p$, sem uma resposta Y para prever. O objetivo é descobrir estrutura nos dados: resumi-los em poucas dimensões para visualizar ([PCA](#análise-de-componentes-principais-principal-component-analysis-pca)) ou encontrar grupos de observações parecidas ([*clustering*](#agrupamento-clustering)). Exemplos: segmentar clientes pelo comportamento, agrupar ações que se movem juntas, resumir dezenas de taxas de juros em poucos fatores.
 - **A dificuldade:** não há resposta certa para conferir. No aprendizado supervisionado, a validação cruzada diz se o modelo prevê bem; aqui não existe um Y de teste, e a avaliação é mais subjetiva. Por isso esses métodos costumam fazer parte da análise exploratória.
+- **A fronteira é o problema, não a ferramenta:** o que define o aprendizado como supervisionado é haver um alvo para prever e conferir. A PCA é não supervisionada quando resume os dados, mas o [preenchimento de matrizes](#preenchimento-de-matrizes-matrix-completion) usa a mesma PCA para prever valores faltantes e é **supervisionado** (ver [PCA × preenchimento de matrizes](#pca-não-supervisionada--preenchimento-de-matrizes-supervisionado)).
 - **Como pré-processamento:** o resultado pode alimentar um modelo supervisionado, como na [PCR](#regressão-em-componentes-principais-principal-components-regression-pcr), que usa as componentes principais como preditores; aí, sim, a escolha se faz por validação cruzada.
 
 ### Análise de componentes principais (*principal component analysis*, PCA)
@@ -1173,7 +1174,7 @@ Depois da primeira, cada componente m é a combinação de maior variância entr
 - **Ortogonal não basta:** (0,71; 0,71; 0; 0) e (0; 0; 0,71; 0,71) são ortogonais, mas a 1ª olharia só para duas provas e não seria uma capacidade geral. A interpretação vem de ler as cargas, não só de checar a ortogonalidade.
 
 ### Componentes principais como aproximação (*low-dimensional approximation*)
-A outra leitura da PCA: as M primeiras componentes geram o subespaço de dimensão M **mais próximo** das observações, no sentido da distância euclidiana. A primeira carga é a reta que passa mais perto dos pontos; as duas primeiras, o plano mais próximo; e assim por diante. Cada observação pode ser aproximada por $x_{ij} \approx \sum_{m=1}^{M} z_{im}\,\phi_{jm}$, e, com $M = \min(n - 1, p)$, a aproximação é exata. Maximizar a variância capturada e minimizar o erro de aproximação são o mesmo problema.
+A outra leitura da PCA: as M primeiras componentes geram o subespaço de dimensão M **mais próximo** das observações, no sentido da distância euclidiana. A primeira carga é a reta que passa mais perto dos pontos; as duas primeiras, o plano mais próximo; e assim por diante. Cada observação pode ser aproximada por $x_{ij} \approx \sum_{m=1}^{M} z_{im}\,\phi_{jm}$, e, com $M = \min(n - 1, p)$, a aproximação é exata. Maximizar a variância capturada e minimizar o erro de aproximação são o mesmo problema. Essa aproximação é a base do [preenchimento de matrizes](#preenchimento-de-matrizes-matrix-completion).
 
 ### Escala das variáveis na PCA (*scaling*)
 A PCA depende da escala das variáveis. Uma variável com variância muito maior que as outras domina a primeira componente só por causa da unidade de medida. No exemplo do livro (USArrests), os assaltos por 100 mil habitantes têm variância muito maior que as outras taxas de crime, e, sem padronizar, a primeira componente é praticamente só essa variável. Por isso costuma-se [padronizar](#padronização-standardization) cada variável para desvio-padrão 1 antes da PCA, o que equivale a fazer a PCA na matriz de correlação.
@@ -1233,6 +1234,28 @@ O que significa duas observações serem parecidas. A **distância euclidiana** 
 - **Exemplo do livro (compras num site):** com a distância euclidiana, os clientes que compram pouco ficam juntos, por terem vetores de compras perto de zero; com a correlação, ficam juntos os clientes com as mesmas preferências, comprem pouco ou muito.
 - **Escala:** como no [k-means](#k-means-k-means-clustering), a variável em escala maior domina a distância. No mesmo exemplo, meias são compradas em quantidade muito maior que computadores e dominariam a distância euclidiana; [padronizar](#padronização-standardization) cada item dá a eles o mesmo peso. Se a diferença de escala tem significado, como o gasto em reais, pode fazer sentido não padronizar.
 - **No mercado:** para agrupar ações pelos movimentos, a distância por correlação dos retornos é a escolha natural, porque o que interessa é andar junto, não ter o mesmo nível de preço.
+
+### Preenchimento de matrizes (*matrix completion*)
+Prever as entradas que faltam numa matriz de dados usando as que existem. A ideia é supor que a matriz é aproximadamente de **posto baixo**, ou seja, bem descrita por poucas [componentes principais](#componentes-principais-como-aproximação-low-dimensional-approximation): $x_{ij} \approx \sum_{m=1}^{M} a_{im} b_{jm}$, com M pequeno. Os $a_{im}$ resumem a linha i (a observação), e os $b_{jm}$, a coluna j (a variável). Se o padrão vale nas entradas observadas, ele serve para estimar as que faltam.
+- **O algoritmo do livro (iterativo):** (1) preenche cada valor faltante com a média da sua coluna; (2) repete: (a) faz a PCA da matriz completa e guarda as M primeiras componentes; (b) troca **só** os valores faltantes pela aproximação $\sum_m \hat a_{im} \hat b_{jm}$; (c) calcula o erro da aproximação nas entradas **observadas**; (3) para quando esse erro deixa de cair. Os valores observados nunca são alterados; a cada volta, os faltantes ficam mais coerentes com o padrão das colunas.
+- **Por que não só a média da coluna:** a média ignora o que a própria linha diz. Se um estado tem taxas altas de dois crimes, a aproximação de posto baixo puxa o terceiro, que falta, para cima também; a média da coluna não.
+- **Escolha de M:** como há um alvo, dá para esconder algumas entradas observadas, preencher e comparar com o valor verdadeiro, e escolher M pelo menor erro: uma validação comum de aprendizado supervisionado.
+- **Hipótese:** os valores precisam faltar [ao acaso](#dados-faltantes-ao-acaso-missing-at-random).
+- **No Python:** o laboratório do livro escreve o algoritmo à mão, com a decomposição em valores singulares (`np.linalg.svd`) para obter a aproximação de posto M.
+
+### PCA (não supervisionada) × preenchimento de matrizes (supervisionado)
+A mesma ferramenta, a PCA, aparece em dois problemas de naturezas diferentes:
+- **PCA para resumir os dados: não supervisionada.** Não há nada para prever; o objetivo é descrever a estrutura das variáveis em poucas dimensões, e não existe um valor verdadeiro para conferir o resultado.
+- **Preenchimento de matrizes: supervisionado.** Há um alvo, o valor de cada entrada, observado em parte da matriz. Em linhas gerais, os índices da linha (quem) e da coluna (qual variável) fazem o papel de features, as entradas observadas são o treino, e as faltantes são as que se quer prever. Dá para medir o erro escondendo entradas conhecidas, e é isso que se usa para escolher M.
+
+A regra geral: o que define o aprendizado como supervisionado ou não é o **problema** (existe um alvo para prever e conferir?), não o algoritmo usado para resolvê-lo.
+
+### Dados faltantes ao acaso (*missing at random*)
+A hipótese de que o fato de um valor estar faltando não carrega informação sobre o próprio valor. O peso de um paciente que faltou porque a balança quebrou é faltante ao acaso; o de quem não foi pesado por ser pesado demais para a balança não é, e preencher esse valor com o padrão dos outros o subestimaria. Os métodos de preenchimento, inclusive o de matrizes, só funcionam bem quando a hipótese vale. Ela não se testa com os dados; julga-se pelo modo como foram coletados, como a [censura independente](#tempo-de-falha--tempo-de-censura-survival-time-censoring-time) na análise de sobrevivência.
+
+### Sistemas de recomendação (*recommender systems*)
+A aplicação mais conhecida do preenchimento de matrizes. Numa matriz de clientes × filmes (como a da Netflix), cada cliente avaliou uma fração mínima dos títulos, e quase toda a matriz está vazia. Com o modelo de posto baixo, $\sum_m a_{im} b_{jm}$, os $b_{jm}$ descrevem o perfil de cada filme (quanto ele tem de cada "gênero" latente), e os $a_{im}$, o gosto de cada cliente por esses gêneros; a nota prevista para um filme que o cliente não viu combina os dois, e os filmes com as maiores notas previstas viram recomendações.
+- **Cuidado com a hipótese:** num sistema de recomendação, a falta não é ao acaso: as pessoas assistem e avaliam o que esperam gostar.
 
 ---
 
