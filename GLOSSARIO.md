@@ -1075,9 +1075,28 @@ $h(t \mid x_i) = h_0(t) \exp\left(\sum_{j=1}^{p} x_{ij} \beta_j\right)$
 O **risco basal** $h_0(t)$ é o risco de quem tem todos os x iguais a zero, e o modelo **não supõe nada sobre o formato dele**: pode ser qualquer curva no tempo. Não há intercepto, porque ele seria absorvido por $h_0(t)$.
 - **A premissa: riscos proporcionais.** Aumentar $x_j$ em uma unidade, com os outros preditores fixos, **multiplica o risco por $e^{\beta_j}$, no mesmo fator em todos os tempos t**. A razão de riscos entre duas observações, $\exp\left(\sum_j (x_{ij} - x_{i'j})\beta_j\right)$, não depende de t: as curvas de risco de dois pacientes são proporcionais. É a única hipótese sobre a forma do risco; ela falha quando o efeito de um preditor muda com o tempo (um tratamento que ajuda no começo e deixa de ajudar depois). Além dela, vale a hipótese de [censura independente](#tempo-de-falha--tempo-de-censura-survival-time-censoring-time), comum a todos os métodos do capítulo.
 - **Interpretação:** $e^{\beta_j}$ é a **razão de riscos** (*hazard ratio*), o análogo da [razão de chances](#chance-odds-log-da-chance-logit-e-razão-de-chances-odds-ratio) da logística. β > 0 aumenta o risco e encurta a sobrevivência; $e^{\beta_j} = 1{,}5$ quer dizer que cada unidade a mais de $x_j$ traz 50% mais risco, em qualquer momento.
-- **Ajuste pela verossimilhança parcial:** em cada tempo de evento, compara-se o risco de quem teve o evento com o de todos que estavam em risco naquele momento: $PL(\beta) = \prod_{i:\,\delta_i = 1} \frac{\exp(\sum_j x_{ij}\beta_j)}{\sum_{i':\,y_{i'} \ge y_i} \exp(\sum_j x_{i'j}\beta_j)}$. O $h_0(t)$ se cancela em cada fração, então β se estima sem nunca especificá-lo.
+- **Ajuste:** pela [verossimilhança parcial](#verossimilhança-parcial-partial-likelihood), em que o $h_0(t)$ se cancela e β se estima sem nunca especificá-lo.
 - **Testes:** [Wald](#teste-de-wald-wald-test), [razão de verossimilhança](#teste-de-razão-de-verossimilhança-likelihood-ratio-test) e **escore**, que usa a inclinação da verossimilhança parcial em β = 0, sem precisar ajustar o modelo. **Com um único preditor binário, o teste de escore é exatamente o [teste log-rank](#teste-log-rank-log-rank-test)**: o log-rank é um caso particular do modelo de Cox.
 - **Como verificar a premissa:** as curvas de Kaplan-Meier dos grupos não devem se cruzar, e as curvas de $\log(-\log \hat S(t))$ por grupo devem ser aproximadamente paralelas. No `lifelines`, `CoxPHFitter().fit(df, duration_col=..., event_col=...)`, `print_summary()` para os $e^{\beta}$ e `check_assumptions(df)` para os testes da premissa.
+
+### Verossimilhança parcial (*partial likelihood*)
+A função que o modelo de Cox maximiza para estimar β. Com $\eta_i = \sum_j x_{ij}\beta_j$:
+
+$PL(\beta) = \prod_{i:\,\delta_i = 1} \dfrac{\exp(\eta_i)}{\sum_{i':\,y_{i'} \ge y_i} \exp(\eta_{i'})}$
+
+Há um fator para cada **evento** observado. O denominador soma sobre o **conjunto de risco** de $y_i$, todos que ainda estavam sob observação naquele tempo. Cada fator é a probabilidade de que, dado que houve exatamente um evento em $y_i$, ele tenha sido com a observação i e não com outra do conjunto de risco: o $h_0(y_i)$ aparece em cima e embaixo e se cancela. É uma [softmax](#logística-multinomial-multinomial-logistic-regression-e-softmax) sobre o conjunto de risco.
+- **Só a ordem importa:** a fórmula usa os tempos apenas para decidir quem está em cada conjunto de risco. Somar uma constante a todos os tempos, multiplicá-los por um número ou aplicar qualquer transformação crescente (como o log) não muda a ordem e, portanto, não muda a estimativa de β.
+- **Como os censurados entram:** só nos denominadores, enquanto estão sob observação; nunca têm fator próprio. Uma observação censurada antes do primeiro tempo de falha não entra em nenhum conjunto de risco e não afeta a estimativa.
+- **Censura e precisão:** quanto maior a proporção de censurados, menos fatores (eventos) a verossimilhança tem, menos informação ela carrega e **maior** fica o erro-padrão de $\hat\beta$.
+- **Por que "parcial":** ela deixa de fora a parte da verossimilhança que dependeria de $h_0(t)$ e dos valores exatos dos tempos. Mesmo assim, maximiza-se como uma verossimilhança comum (Newton-Raphson), e os erros-padrão saem da curvatura dela; a perda de eficiência por ignorar essa parte costuma ser pequena.
+- **Empates:** a fórmula supõe que não haja dois eventos no mesmo tempo. Com empates, usam-se aproximações (Breslow ou Efron; o `lifelines` usa a de Efron).
+
+### Modelo de Cox: detalhes adicionais (*proportional hazards model, additional details*)
+- **Sem intercepto:** um intercepto seria uma constante multiplicando o risco em todos os tempos, e isso é absorvido por $h_0(t)$.
+- **Curvas de sobrevivência individuais:** a verossimilhança parcial dá β sem $h_0(t)$, mas, com β estimado, dá para estimar $h_0(t)$ (estimador de Breslow) e, com ele, a curva $\hat S(t \mid x)$ de uma observação qualquer. No `lifelines`, `baseline_hazard_` e `predict_survival_function(X)`.
+- **Quando a premissa falha para uma variável categórica:** **estratifica-se** por ela. Cada estrato tem o seu próprio $h_0(t)$, de formato livre, e os β dos outros preditores são comuns a todos os estratos; perde-se o coeficiente da variável de estratificação. No `lifelines`, `fit(..., strata=[...])`.
+- **Preditores que mudam no tempo:** o modelo aceita $x_{ij}(t)$, como o preço atual de uma assinatura ou a fase de um tratamento; em cada conjunto de risco, usa-se o valor do preditor naquele tempo. No `lifelines`, `CoxTimeVaryingFitter`.
+- **Muitos preditores:** como na regressão, dá para penalizar a verossimilhança parcial com [ridge](#ridge-ridge-regression) ou [lasso](#lasso-least-absolute-shrinkage-and-selection-operator) e escolher λ por validação cruzada. No `lifelines`, `CoxPHFitter(penalizer=..., l1_ratio=...)`.
 
 ---
 
