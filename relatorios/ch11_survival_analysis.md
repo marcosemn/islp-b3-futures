@@ -25,13 +25,19 @@ A média das amplitudes dos últimos 30 minutos domina, e a soma dos três coefi
 Não ordenam melhor. No teste, o índice C fica perto de 0,72 no WDO e 0,70 no WIN para todos os modelos com a amplitude, e os lassos ficam no máximo 0,0049 acima do Cox com HAR + horário. A validação com minutos sorteados escolhe menos encolhimento e promete um índice C de 0,7392 e 0,7536, acima do que o teste entrega ([A6](#a6-cox-com-encolhimento-e-avaliação-notebook-seção-6)).
 
 **7. Se o preço fosse um movimento browniano com a volatilidade prevista pelo HAR, o tempo até o toque seria o observado?**
-Em boa parte, sim, sem nenhum parâmetro ajustado aos tempos. No treino, a mediana do tempo até o toque escala com σ̂ elevado a −2,175 no WDO e −2,006 no WIN, e o browniano dá −2. No teste, a inclinação fica mais rasa (−1,638 e −1,740): com σ̂ baixo, o preço andou mais depressa que o previsto ([A7](#a7-o-movimento-browniano-como-modelo-de-sobrevivência-notebook-seção-7)).
+Em boa parte, sim, sem nenhum parâmetro ajustado aos tempos. No treino, a mediana do tempo até o toque escala com σ̂ elevado a −2,175 no WDO e −2,006 no WIN, e o browniano dá −2. No teste, a inclinação fica mais rasa (−1,638 e −1,740): com σ̂ baixo, o preço andou mais depressa que o previsto ([A7](#a7-o-movimento-browniano-como-modelo-de-sobrevivência-notebook-seção-7)); a pergunta 10 mostra por quê.
 
 **8. Qual previsão dá a melhor probabilidade de o preço andar a distância em até 30 minutos?**
 No WDO, o browniano com σ̂: Brier de 0,1667 no teste, contra 0,1726 do Cox. Ele acompanha a mudança de nível da volatilidade do treino para o teste. No WIN, o Cox com o horário: Brier 0,0176 menor que o do browniano. Uma curva só, sem preditores, é a pior nos dois ([A7](#a7-o-movimento-browniano-como-modelo-de-sobrevivência-notebook-seção-7)).
 
 **9. Os métodos do livro servem com minutos encadeados?**
 Dão as estimativas certas e exageram a precisão. A banda de Greenwood, o log-rank, o erro-padrão da fórmula no Cox e a validação com minutos sorteados supõem entradas independentes. Com as versões por pregão, a tendência recente deixa de importar, a escala do browniano deixa de ser rejeitada no WIN e a validação escolhe mais encolhimento ([A3](#a3-curva-de-kaplan-meier-notebook-seção-3) a [A6](#a6-cox-com-encolhimento-e-avaliação-notebook-seção-6)).
+
+**10. Os desvios do browniano vêm da previsão da volatilidade ou do caminho do preço?**
+Quase sempre da volatilidade. Medida a espera pela variância que o preço acumulou (o relógio de volatilidade), a diferença entre treino e teste do WDO some (mediana de 0,82 nos dois, contra 33 e 18 minutos), e as medianas ficam a no máximo 1,516 erro-padrão do browniano medido em barras. A exceção é a volatilidade prevista baixa, sobretudo no WIN: ali, o preço chega à distância acumulando menos variância que um browniano, com um caminho mais direcional, e incluir a incerteza da previsão não corrige ([A8](#a8-o-relógio-de-volatilidade-notebook-seção-8)).
+
+**11. Um stop proporcional à volatilidade prevista torna previsível o tempo até ele?**
+Sim. Com d = 5,75 σ̂ no WDO e 5,97 σ̂ no WIN (a mesma média, em bps, do stop fixo), a mediana do tempo até o stop fica entre 24 e 36 minutos em todos os decis de σ̂ do treino, contra 6 a 89 com o stop fixo, e a curva única do treino prevê a chance de tocar em até 30 minutos quase tão bem quanto os modelos: no WDO, o índice C do Cox cai de 0,7156 para 0,5153 ([A9](#a9-o-stop-proporcional-à-volatilidade-notebook-seção-9)).
 
 ---
 
@@ -46,6 +52,8 @@ Dão as estimativas certas e exageram a precisão. A banda de Greenwood, o log-r
 7. **Cox:** `lifelines`, com a aproximação de Efron para os empates. O Cox principal usa o HAR da amplitude em log e o horário em 7 faixas (a das 9h às 9h30 como referência). O lasso usa as 48 features dos caps. 8 a 10, padronizadas pelo `lifelines`, com λ de 0,001 a 0,3; um fold em que o otimizador não converge deixa o λ sem nota.
 8. **Browniano:** o log do preço como movimento browniano sem tendência, com a volatilidade constante e igual a σ̂ durante a espera, e a distância em bps do preço da entrada. A curva de sobrevivência sai da fórmula fechada, sem nenhum parâmetro ajustado aos tempos.
 9. **Avaliação no teste:** o índice C de Harrell, com o erro-padrão das diferenças por bootstrap de pregões; e a probabilidade de tocar em até 30 minutos, com o escore de Brier, nas entradas cujo estado em 30 minutos é conhecido (5.364 no WDO e 5.261 no WIN).
+10. **Relógio de volatilidade (seção 8):** z = soma dos log-retornos de 1 minuto ao quadrado, da entrada até o fim do minuto do toque (ou do trecho, na censura), ÷ distância², as duas em bps. A referência é o browniano simulado com a mesma medição (toque pela máxima e mínima de cada minuto, por ponte browniana entre 10 pontos por minuto; 10.000 caminhos para cada um de 12 valores de ρ = σ²/d², de 0,003 a 0,5), na média das curvas com o ρ = (σ̂/d)² de cada entrada. A incerteza da previsão usa 50 quantis do erro log(vol_fwd_30) − log(σ̂) no treino.
+11. **Stop proporcional (seção 9):** d = k·σ̂, com k = stop médio do stop fixo ÷ σ̂ médio, no treino; em pontos, arredondado ao tick, com no mínimo 1 tick. O Cox com HAR + horário é reajustado no treino com o stop proporcional.
 
 ---
 
@@ -129,7 +137,7 @@ Nas entradas do treino com pelo menos 120 minutos até o fim do trecho, sabe-se,
 Se o log do preço fosse um movimento browniano sem tendência com volatilidade σ, o tempo até andar d bps para qualquer lado seria $(d/\sigma)^2 \, T_1$, em que $T_1$ é o tempo do browniano padrão para sair de [−1, 1], com mediana de 0,7575 e média de 1,0000.
 
 - **No treino, o browniano acerta a escala:** a inclinação do log da mediana de Kaplan-Meier contra o log de σ̂, nos 10 decis, é de −2,175 no WDO e −2,006 no WIN (erros-padrão de 0,167 e 0,226); o browniano dá −2. No 6º decil do WDO, as medianas são iguais: 28 minutos.
-- **No teste, a inclinação fica mais rasa:** −1,638 no WDO e −1,740 no WIN (erros-padrão de 0,103 e 0,196). No 1º decil, a mediana de Kaplan-Meier é de 34 minutos, contra 78 do browniano, no WDO, e de 51 contra 96 no WIN, com poucas entradas (110 e 234). Uma explicação possível: com σ̂ baixo, um erro de previsão para cima encurta muito o tempo até o toque, e o teste foi mais agitado que o treino.
+- **No teste, a inclinação fica mais rasa:** −1,638 no WDO e −1,740 no WIN (erros-padrão de 0,103 e 0,196). No 1º decil, a mediana de Kaplan-Meier é de 34 minutos, contra 78 do browniano, no WDO, e de 51 contra 96 no WIN, com poucas entradas (110 e 234). A8 mostra que o erro não vem só da previsão de σ̂.
 
 | Tocar em até 30 minutos, no teste | Tocou (%) | Prevista, média (%) | Brier | Diferença para o browniano | Erro-padrão |
 |---|---|---|---|---|---|
@@ -144,6 +152,40 @@ Se o log do preço fosse um movimento browniano sem tendência com volatilidade 
 - **No WIN, o Cox com o horário é melhor,** como na ordenação (A6).
 
 ![Mediana do tempo até o toque: browniano × Kaplan-Meier](../figures/ch11_browniano.png)
+
+### A8. O relógio de volatilidade (notebook, seção 8)
+Se o preço se move sem saltos e sem tendência previsível, ele é um browniano quando o tempo é medido pela variância acumulada (Dambis, Dubins e Schwarz). Então z, a variância realizada até o toque ÷ d², teria a distribuição de $T_1$ em qualquer horário, decil ou período, por mais que a volatilidade mude durante a espera. A referência é o browniano medido em barras: sua mediana de z fica entre 0,76 e 0,78 até ρ = 0,03 e sobe para 0,99 em ρ = 0,5, quando o minuto inteiro do toque pesa.
+
+| | Mediana (min) | Mediana de z | Erro-padrão | Referência | (z − ref.) ÷ erro-padrão |
+|---|---|---|---|---|---|
+| WDO, treino | 33 | 0,82 | 0,039 | 0,78 | 1,027 |
+| WDO, teste | 18 | 0,82 | 0,041 | 0,80 | 0,484 |
+| WIN, treino | 34 | 0,76 | 0,022 | 0,78 | −0,895 |
+| WIN, teste | 31 | 0,72 | 0,040 | 0,78 | −1,516 |
+
+- **No relógio de volatilidade, a diferença entre os períodos some,** e as medianas ficam perto da referência.
+- **A dependência da volatilidade e do horário quase some:** a inclinação do log da mediana contra o log de σ̂ vai de −2,175 em minutos para −0,150 em z no treino do WDO e de −2,006 para 0,125 no WIN (a referência dá 0,088 e 0,075). Por horário, as medianas de z do treino ficam entre 0,80 e 0,83 no WDO e entre 0,74 e 0,82 no WIN, contra 16 a 52 e 22 a 62 minutos.
+- **A exceção é a volatilidade prevista baixa, sobretudo no WIN:** no 1º decil do treino do WIN, a mediana de z é de 0,62 (erro-padrão de 0,031), contra 0,77 da referência; no teste, do 1º ao 4º decil, de 0,49 a 0,69. No 1º decil do teste do WDO, 0,52 (erro-padrão de 0,129). O preço chegou à distância acumulando menos variância do que um browniano precisaria: o caminho foi mais direcional.
+- **A incerteza da previsão não corrige isso:** com σ̂·e^ε, a probabilidade prevista de tocar em até 30 minutos no 1º decil do teste vai de 13,3% para 14,2% no WDO (36,4% tocaram) e de 8,5% para 10,6% no WIN (42,2%). No total, o Brier fica 0,0014 (WDO) e 0,0013 (WIN) acima do browniano simples, com erros-padrão de 0,0017.
+
+![Sobrevivência no relógio de volatilidade](../figures/ch11_relogio.png)
+
+### A9. O stop proporcional à volatilidade (notebook, seção 9)
+Com d = k·σ̂, o browniano daria o mesmo tempo até o stop em qualquer horário ou nível de agitação. k = 5,75 (WDO) e 5,97 (WIN) dá a mesma média do stop fixo (18,29 e 28,13 bps), com o stop indo de 10,9 a 26,8 bps no WDO e de 16,4 a 42,2 bps no WIN, do 1º ao 9º decil do treino.
+
+| | Mediana entre os decis de σ̂, treino (min) | Inclinação contra log σ̂, treino | Mediana, treino → teste (min) | Censuradas, treino (%) |
+|---|---|---|---|---|
+| WDO, stop fixo | 8 a 87 | −2,175 | 33 → 18 | 12,034 |
+| WDO, stop proporcional | 24 a 36 | −0,356 | 29 → 26 | 7,642 |
+| WIN, stop fixo | 6 a 89 | −2,006 | 34 → 31 | 15,688 |
+| WIN, stop proporcional | 24 a 33 | −0,169 | 29 → 26 | 8,323 |
+
+- **O tempo até o stop fica quase igual em toda volatilidade, horário e período.** Por horário, 25, 26 e 32 minutos no WDO, contra 16, 23 e 52 com o stop fixo.
+- **Quase não sobra o que prever:** no WDO, o browniano e o Cox melhoram o Brier da curva única do treino em só 0,0024 (erros-padrão de 0,0027 e 0,0031), e o índice C do Cox cai de 0,7156 para 0,5153. No WIN, o Cox ainda ganha 0,0096 (erro-padrão de 0,0025), com índice C de 0,5706; o horário acrescenta às amplitudes no WIN (A5). Com o stop fixo, os modelos ganham de 0,0398 a 0,0927.
+- **O nível ainda muda um pouco:** no teste, 57,19% (WDO) e 56,87% (WIN) das entradas tocaram o stop proporcional em até 30 minutos, contra 52,33% e 51,45% previstos pela curva do treino, o efeito de A8.
+- **O custo:** o risco por contrato varia com σ̂. Com a posição inversamente proporcional a σ̂ (cap. 10), o risco por operação volta a ser constante.
+
+![Stop fixo × stop proporcional](../figures/ch11_stop_proporcional.png)
 
 ---
 
@@ -162,11 +204,13 @@ Se o log do preço fosse um movimento browniano sem tendência com volatilidade 
 | A5 | Cox | `CoxPHFitter` (Efron), com e sem `cluster_col="dia"`; erro-padrão da soma dos três β pela reparametrização com log_amp_media_30, log_amp_media_5 − log_amp_media_30 e log_amplitude − log_amp_media_30; log(−log S) de `KaplanMeierFitter` por terço de σ̂ |
 | A6 | Lasso e avaliação | `CoxPHFitter(penalizer=λ, l1_ratio=1.0)`, λ de 0,001 a 0,3, pela log-verossimilhança parcial de validação (`score`); `folds_minutos` e `folds_pregoes` de `src/validacao.py`; índice C pela contagem de pares por par de pregões (confere com `concordance_index` do `lifelines`), diferença com bootstrap de pregões |
 | A7 | Browniano e calibração | `sobrevivencia_browniano(t, σ, d)` de `src/sobrevivencia.py` (soma de imagens para u = tσ²/d² < 1 e série de Fourier para u ≥ 1); inclinação por mínimos quadrados nos 10 decis, com bootstrap de pregões (500 reamostragens); `predict_survival_function` do Cox em 30 minutos; Brier com bootstrap de pregões |
+| A8 | Relógio de volatilidade | `variancia_realizada(barras, tempo)` e `simular_toque_em_barras(rho, n, tmax)` de `src/sobrevivencia.py`; Kaplan-Meier de z pelas contagens por pregão numa grade de 0,01; bootstrap de pregões (500 reamostragens), com o erro-padrão nas reamostragens em que a mediana existe; mistura do browniano em 50 quantis do erro de previsão do HAR |
+| A9 | Stop proporcional | `tempo_ate_toque(barras, distancias)` com uma distância por minuto, k·σ̂ arredondado ao tick; `CoxPHFitter` reajustado; Brier e índice C no teste, com bootstrap de pregões |
 
 **Bibliotecas.** lifelines 0.30.3, scikit-learn 1.9.1, scipy 1.16.3, joblib 1.6.0, numpy 2.5.5, pandas 2.3.3, matplotlib 3.11.2. Sementes fixas em todos os sorteios. A validação do lasso roda em paralelo (`joblib`).
 
 **Verificações feitas.**
-- `tests/test_sobrevivencia.py`: o tempo até o toque para cima e para baixo, a censura no fim do trecho, o minuto da entrada fora da conta e o tempo de relógio com pausa; a curva do browniano nos extremos, contínua em u = 1, com a escala d²/σ², a média d²/σ² e uma simulação; o log-rank igual ao do `lifelines`, com e sem empates, e o escore com Breslow menor com empates.
+- `tests/test_sobrevivencia.py`: o tempo até o toque para cima e para baixo, a censura no fim do trecho, o minuto da entrada fora da conta e o tempo de relógio com pausa; a curva do browniano nos extremos, contínua em u = 1, com a escala d²/σ², a média d²/σ² e uma simulação; o log-rank igual ao do `lifelines`, com e sem empates, e o escore com Breslow menor com empates; a distância por minuto, a variância realizada dentro do trecho (sem o retorno que atravessa a pausa) e a simulação em barras, que reproduz a curva do browniano minuto a minuto e, com muitos minutos até o toque, a mediana 0,7575 de $T_1$.
 - A curva de Kaplan-Meier pelas contagens confere com o `lifelines` em todos os minutos até 120, e o índice C pela contagem de pares, com o `concordance_index`.
 - Os erros-padrão robustos por pregão do `lifelines` ficam próximos dos do `PHReg` do `statsmodels` com `groups`.
 - Todas as escolhas usam só o treino; o teste só entra nas tabelas de resultado.

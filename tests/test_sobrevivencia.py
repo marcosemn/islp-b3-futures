@@ -4,7 +4,8 @@ import pytest
 from lifelines.statistics import logrank_test
 from scipy.integrate import quad
 
-from src.sobrevivencia import logrank_e_escore, sobrevivencia_browniano, tempo_ate_toque
+from src.sobrevivencia import (logrank_e_escore, simular_toque_em_barras, sobrevivencia_browniano, tempo_ate_toque,
+                               variancia_realizada)
 
 
 def barras(horarios, high=None, low=None, close=100.0):
@@ -47,6 +48,43 @@ def test_tempo_de_relogio_e_pausa_corta_o_trecho():
     # a entrada das 09:03 não vê o toque das 09:13, que está em outro trecho
     assert r.loc["2026-11-02 09:03"].tolist() == [0.0, False, 0.0]
     assert r.loc["2026-11-02 09:12"].tolist() == [1.0, True, 1.0]
+
+
+def test_distancia_por_barra():
+    b = barras(["09:00", "09:01", "09:02", "09:03"], high={"09:02": 102, "09:03": 105})
+    # constante por barra dá o mesmo que o número
+    assert tempo_ate_toque(b, np.full(4, 2.0)).equals(tempo_ate_toque(b, 2.0))
+    # a entrada das 09:00 com distância 4 só toca às 09:03; a das 09:01, com 2, às 09:02; NaN nunca toca
+    r = tempo_ate_toque(b, np.array([4.0, 2.0, np.nan, 1.0]))
+    assert r.loc["2026-11-02 09:00"].tolist() == [3.0, True, 3.0]
+    assert r.loc["2026-11-02 09:01"].tolist() == [1.0, True, 2.0]
+    assert r.loc["2026-11-02 09:02"].tolist() == [1.0, False, 1.0]
+
+
+def test_variancia_realizada_no_trecho():
+    # fechamentos 100, 101, 100, 102 e, depois de uma pausa, 103 (outro trecho)
+    b = barras(["09:00", "09:01", "09:02", "09:03", "09:20"])
+    b["close"] = [100.0, 101.0, 100.0, 102.0, 103.0]
+    r2 = (1e4 * np.diff(np.log(b["close"].to_numpy()))) ** 2
+    v = variancia_realizada(b, np.array([3.0, 1.0, 1.0, 0.0, 0.0]))
+    assert v[0] == pytest.approx(r2[0] + r2[1] + r2[2])
+    assert v[1] == pytest.approx(r2[1]) and v[2] == pytest.approx(r2[2])
+    # o retorno das 09:03 às 09:20 atravessa a pausa e nunca entra
+    assert v[3] == 0 and v[4] == 0
+    with pytest.raises(AssertionError):
+        variancia_realizada(b, np.array([5.0, 0, 0, 0, 0]))     # 09:05 não é uma barra
+
+
+def test_simulacao_em_barras_reproduz_a_formula():
+    rho = 0.04
+    s = simular_toque_em_barras(rho, 20000, 200, semente=3)
+    # o minuto do toque é exato: P(tempo > m) é a curva do browniano no fim do minuto m
+    for m in [5, 15, 30]:
+        assert (s["tempo"] > m).mean() == pytest.approx(sobrevivencia_browniano(m, np.sqrt(rho), 1.0), abs=0.012)
+    # com muitos minutos até o toque, a variância realizada até o toque se aproxima de T₁ (mediana 0,7575)
+    fino = simular_toque_em_barras(0.004, 4000, 1500, semente=4)
+    assert fino["evento"].mean() > 0.99
+    assert np.median(fino["z"]) == pytest.approx(0.7575, abs=0.04)
 
 
 def test_browniano_extremos_e_continuidade():
