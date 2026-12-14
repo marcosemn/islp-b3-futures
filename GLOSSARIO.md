@@ -1099,6 +1099,12 @@ Há um fator para cada **evento** observado. O denominador soma sobre o **conjun
 - **Preditores que mudam no tempo:** o modelo aceita $x_{ij}(t)$, como o preço atual de uma assinatura ou a fase de um tratamento; em cada conjunto de risco, usa-se o valor do preditor naquele tempo. No `lifelines`, `CoxTimeVaryingFitter`.
 - **Muitos preditores:** como na regressão, dá para penalizar a verossimilhança parcial com [ridge](#ridge-ridge-regression) ou [lasso](#lasso-least-absolute-shrinkage-and-selection-operator) e escolher λ por validação cruzada. No `lifelines`, `CoxPHFitter(penalizer=..., l1_ratio=...)`.
 
+### Avaliação de modelos de sobrevivência: índice C e deviance parcial (*C-index*, *partial likelihood deviance*)
+As medidas usuais não funcionam. O erro de previsão $\sum (y_i - \hat y_i)^2$ e o R² precisam do $y_i$ verdadeiro, e, num conjunto de validação, parte dos $y_i$ está censurada: só se sabe que o tempo verdadeiro é maior. Além disso, o modelo de Cox não prevê um tempo: prevê um escore de risco relativo, $\hat\eta_i = \sum_j x_{ij}\hat\beta_j$, e não há uma previsão pontual $\hat y_i$ confiável para comparar.
+- **Índice C de Harrell (*concordance index*):** o análogo da [AUC](#curva-roc-e-auc) para sobrevivência. Olham-se os pares de observações em que dá para saber quem falhou primeiro (a de tempo menor teve o evento, δ = 1) e conta-se a fração em que o modelo deu **risco maior a quem falhou primeiro**: $C = \frac{\sum_{i,i':\, y_i > y_{i'}} I(\hat\eta_{i'} > \hat\eta_i)\, \delta_{i'}}{\sum_{i,i':\, y_i > y_{i'}} \delta_{i'}}$. Como a AUC, vale 0,5 para um escore aleatório e 1 para uma ordenação perfeita; empates no escore costumam contar meio. Calculado num conjunto de teste, serve para comparar modelos.
+- **Proporção da deviance explicada:** o análogo do R² (ver R² fora da amostra, no cap. 2). A deviance é $-2 \log PL$, e mede-se quanto o modelo a reduz em relação ao modelo sem preditores (β = 0). A deviance da verossimilhança parcial também é o critério da validação cruzada para escolher o λ do Cox com ridge ou lasso.
+- **No Python:** `lifelines.utils.concordance_index(tempos, escores, eventos)` espera escores em que **maior quer dizer sobreviver mais**; para o risco do Cox, passa-se o negativo (`-cph.predict_partial_hazard(df)`). Também há `cph.score(df, scoring_method="concordance_index")`.
+
 ---
 
 ## Validação de modelos
