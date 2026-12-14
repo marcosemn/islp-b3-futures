@@ -1257,6 +1257,18 @@ A hipótese de que o fato de um valor estar faltando não carrega informação s
 A aplicação mais conhecida do preenchimento de matrizes. Numa matriz de clientes × filmes (como a da Netflix), cada cliente avaliou uma fração mínima dos títulos, e quase toda a matriz está vazia. Com o modelo de posto baixo, $\sum_m a_{im} b_{jm}$, os $b_{jm}$ descrevem o perfil de cada filme (quanto ele tem de cada "gênero" latente), e os $a_{im}$, o gosto de cada cliente por esses gêneros; a nota prevista para um filme que o cliente não viu combina os dois, e os filmes com as maiores notas previstas viram recomendações.
 - **Cuidado com a hipótese:** num sistema de recomendação, a falta não é ao acaso: as pessoas assistem e avaliam o que esperam gostar.
 
+### Mapa de calor com agrupamento hierárquico (*clustered heatmap*)
+Uma forma de ver uma matriz de dados inteira de uma vez: cada célula vira uma cor conforme o valor (nos dados de expressão gênica, vermelho para acima da mediana e verde para abaixo). O truque está na ordem. Faz-se um [agrupamento hierárquico](#agrupamento-hierárquico-hierarchical-clustering) das linhas e outro das colunas, separadamente, e reordenam-se as duas pela ordem das folhas dos [dendrogramas](#dendrograma-dendrogram), que ficam desenhados nas margens. Linhas e colunas parecidas ficam vizinhas, e a estrutura aparece como blocos de cor.
+- **O que depende do agrupamento e o que não depende:** a **ordem das linhas e das colunas** vem dos dendrogramas; a **cor de cada célula** vem só do valor medido. Sem o agrupamento, as mesmas cores, em ordem arbitrária, pareceriam ruído.
+- **Uma ordem entre muitas:** como cada junção do dendrograma pode trocar os ramos de lado, há muitas ordens compatíveis com a mesma árvore; o software escolhe uma.
+- **No Python:** `seaborn.clustermap(dados, method="average", metric="correlation")` faz os dois agrupamentos e desenha o mapa com os dendrogramas.
+
+### Aplicação: subtipos de câncer de mama (*breast cancer subtypes*)
+O exemplo clássico de agrupamento não supervisionado com consequência prática, apresentado nas aulas do curso (Perou et al., 2000; Sørlie et al., 2001). Mediu-se a expressão de centenas de genes em dezenas de tumores de mama, e fez-se um [mapa de calor com agrupamento hierárquico](#mapa-de-calor-com-agrupamento-hierárquico-clustered-heatmap) nos dois sentidos, com a [distância por correlação](#medida-de-dissimilaridade-dissimilarity-euclidiana--correlação), o padrão em expressão gênica.
+- **Nas colunas (tumores):** o dendrograma separou os tumores em cinco grupos, hoje chamados de **subtipos moleculares**: luminal A, luminal B, ERBB2+ (HER2), basal e semelhante ao tecido normal.
+- **Nas linhas (genes):** os blocos de genes (painéis C a G da figura) mostram o que caracteriza cada subtipo, como o grupo do gene ERBB2, muito expresso nos tumores ERBB2+, e o dos genes ligados ao receptor de estrogênio, alto nos luminais.
+- **A validação veio de fora:** a sobrevivência dos pacientes não entrou no agrupamento, e, mesmo assim, as [curvas de sobrevivência](#curva-de-kaplan-meier-kaplan-meier-estimator) dos subtipos se mostraram diferentes, com prognóstico pior para os tumores basais e ERBB2+. É o que dá credibilidade a grupos achados sem supervisão: eles [podem não existir](#agrupamento-clustering), mas, quando se associam a um desfecho que não foi usado para formá-los, provavelmente são reais. Os subtipos viraram base de classificadores usados na clínica.
+
 ---
 
 ## Validação de modelos
