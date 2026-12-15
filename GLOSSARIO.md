@@ -1363,8 +1363,20 @@ Para manter a [FWER](#taxa-de-erro-da-família-de-testes-family-wise-error-rate-
 - **Por que funciona:** seja $A_j$ o evento de rejeitar $H_{0j}$ sendo ela verdadeira. A chance de pelo menos um desses erros é no máximo a soma das chances de cada um (a desigualdade da união): $\text{FWER} = P(\cup_j A_j) \le \sum_j P(A_j) \le m \cdot \frac{\alpha}{m} = \alpha$. A conta não supõe nada sobre a dependência entre os testes, então a garantia vale sempre.
 - **P-valor ajustado:** a mesma regra, escrita do outro lado: multiplica-se cada p-valor por m (limitado a 1) e compara-se com α. No Python, `statsmodels.stats.multitest.multipletests(pvalores, alpha=0.05, method="bonferroni")`, que o laboratório do livro usa.
 - **Exemplo do livro (gestores de fundos):** testando se o retorno médio de 5 gestores é zero, os p-valores são 0,006, 0,918, 0,012, 0,601 e 0,756. Sem correção, os gestores 1 e 3 passariam a 5%. Com Bonferroni, o corte é 0,05/5 = 0,01, e só o gestor 1 é rejeitado.
-- **O defeito:** é **conservador**. A desigualdade da união pode ficar longe da igualdade, sobretudo com testes positivamente correlacionados, e a FWER real fica bem abaixo de α. O custo é [poder](#poder-de-um-teste-e-erros-tipo-i-e-ii-statistical-power-type-i-e-type-ii-error): com m grande, efeitos reais deixam de ser detectados. O método de Holm controla a mesma FWER rejeitando sempre pelo menos as mesmas hipóteses.
+- **O defeito:** é **conservador**. A desigualdade da união pode ficar longe da igualdade, sobretudo com testes positivamente correlacionados, e a FWER real fica bem abaixo de α. O custo é [poder](#poder-de-um-teste-e-erros-tipo-i-e-ii-statistical-power-type-i-e-type-ii-error): com m grande, efeitos reais deixam de ser detectados. O [método de Holm](#método-de-holm-holms-method) controla a mesma FWER rejeitando sempre pelo menos as mesmas hipóteses.
 - **Neste projeto:** ver as aplicações em [testes múltiplos e correção de Bonferroni](#testes-múltiplos-e-correção-de-bonferroni-multiple-testing-bonferroni-correction), na seção de regressão e inferência.
+
+### Método de Holm (*Holm's method*)
+Uma versão do Bonferroni em degraus (*step-down*) que também mantém a [FWER](#taxa-de-erro-da-família-de-testes-family-wise-error-rate-fwer) em no máximo α, mas rejeita mais. Ordenam-se os p-valores do menor para o maior, $p_{(1)} \le p_{(2)} \le \dots \le p_{(m)}$, e compara-se cada um com um corte que vai afrouxando:
+1. o menor, $p_{(1)}$, com α/m (o mesmo corte do [Bonferroni](#método-de-bonferroni-bonferroni-method));
+2. o segundo, $p_{(2)}$, com α/(m − 1);
+3. o j-ésimo, $p_{(j)}$, com α/(m + 1 − j);
+4. para-se no primeiro que **não** fica abaixo do seu corte (o livro o chama de L): ele e todos os maiores não são rejeitados; todos os anteriores são.
+
+- **Por que rejeita pelo menos o mesmo que o Bonferroni:** o primeiro corte é igual ao do Bonferroni, e os seguintes só ficam maiores. Tudo o que o Bonferroni rejeita, o Holm também rejeita, e às vezes mais. Como os dois garantem FWER ≤ α (o Holm também sem supor nada sobre a dependência entre os testes), o Holm é sempre a melhor escolha.
+- **O corte depende dos dados:** no Bonferroni, o limite α/m depende só de m. No Holm, o limite efetivo depende de quantos p-valores pequenos existem: no gráfico das aulas, a linha do Bonferroni é horizontal e a do Holm é uma curva que sobe, $\alpha/(m + 1 - j)$, e os pontos entre as duas são rejeitados só pelo Holm.
+- **Exemplo do livro (gestores de fundos):** com os p-valores 0,006, 0,918, 0,012, 0,601 e 0,756 e α = 0,05, ordena-se: 0,006 < 0,05/5 = 0,01, rejeita; 0,012 < 0,05/4 = 0,0125, rejeita; 0,601 > 0,05/3, para. O Holm rejeita os gestores 1 e 3; o Bonferroni, só o 1.
+- **No Python:** `multipletests(pvalores, alpha=0.05, method="holm")`, que devolve as decisões e os p-valores ajustados.
 
 ---
 
