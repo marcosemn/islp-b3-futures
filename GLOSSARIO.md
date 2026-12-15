@@ -1355,8 +1355,16 @@ Com um teste, um p-valor de 0,002 é forte evidência contra H₀. Com muitos, p
 ### Taxa de erro da família de testes (*family-wise error rate*, FWER)
 Ao testar m hipóteses, os resultados se resumem em contagens: **R** hipóteses rejeitadas, das quais **V** são falsos positivos (H₀ verdadeira, rejeitada; erro tipo I) e **S** são descobertas verdadeiras (H₀ falsa, rejeitada); entre as não rejeitadas, **U** acertos e **W** erros tipo II. Só R é observado. A **FWER** é a probabilidade de cometer **pelo menos um** falso positivo: $\text{FWER} = P(V \ge 1)$.
 - **Cresce rápido com m:** com testes independentes, todas as nulas verdadeiras e nível α em cada um, $\text{FWER} = 1 - (1 - \alpha)^m$. Com α = 0,05: 40% com m = 10, 92% com m = 50 e mais de 99% com m = 100. Com m grande, pelo menos um erro é quase certo.
-- **Controlar a FWER:** escolher o limite de cada teste de modo que a FWER fique abaixo de α. A forma mais simples é a [correção de Bonferroni](#testes-múltiplos-e-correção-de-bonferroni-multiple-testing-bonferroni-correction): rejeitar só os p-valores menores que α/m, o que garante FWER ≤ α mesmo com testes dependentes.
+- **Controlar a FWER:** escolher o limite de cada teste de modo que a FWER fique abaixo de α. A forma mais simples é o [método de Bonferroni](#método-de-bonferroni-bonferroni-method): rejeitar só os p-valores menores que α/m, o que garante FWER ≤ α mesmo com testes dependentes.
 - **O preço:** com m grande, o limite α/m fica minúsculo, e o teste perde [poder](#poder-de-um-teste-e-erros-tipo-i-e-ii-statistical-power-type-i-e-type-ii-error): para não errar nenhuma vez, deixa-se de ver efeitos que existem. Esse é o motivo de existirem critérios menos rígidos.
+
+### Método de Bonferroni (*Bonferroni method*)
+Para manter a [FWER](#taxa-de-erro-da-família-de-testes-family-wise-error-rate-fwer) em no máximo α ao testar m hipóteses, rejeita-se cada $H_{0j}$ só se o seu p-valor for **menor que α/m**. Com α = 0,05 e m = 100, o corte de cada teste vira 0,0005.
+- **Por que funciona:** seja $A_j$ o evento de rejeitar $H_{0j}$ sendo ela verdadeira. A chance de pelo menos um desses erros é no máximo a soma das chances de cada um (a desigualdade da união): $\text{FWER} = P(\cup_j A_j) \le \sum_j P(A_j) \le m \cdot \frac{\alpha}{m} = \alpha$. A conta não supõe nada sobre a dependência entre os testes, então a garantia vale sempre.
+- **P-valor ajustado:** a mesma regra, escrita do outro lado: multiplica-se cada p-valor por m (limitado a 1) e compara-se com α. No Python, `statsmodels.stats.multitest.multipletests(pvalores, alpha=0.05, method="bonferroni")`, que o laboratório do livro usa.
+- **Exemplo do livro (gestores de fundos):** testando se o retorno médio de 5 gestores é zero, os p-valores são 0,006, 0,918, 0,012, 0,601 e 0,756. Sem correção, os gestores 1 e 3 passariam a 5%. Com Bonferroni, o corte é 0,05/5 = 0,01, e só o gestor 1 é rejeitado.
+- **O defeito:** é **conservador**. A desigualdade da união pode ficar longe da igualdade, sobretudo com testes positivamente correlacionados, e a FWER real fica bem abaixo de α. O custo é [poder](#poder-de-um-teste-e-erros-tipo-i-e-ii-statistical-power-type-i-e-type-ii-error): com m grande, efeitos reais deixam de ser detectados. O método de Holm controla a mesma FWER rejeitando sempre pelo menos as mesmas hipóteses.
+- **Neste projeto:** ver as aplicações em [testes múltiplos e correção de Bonferroni](#testes-múltiplos-e-correção-de-bonferroni-multiple-testing-bonferroni-correction), na seção de regressão e inferência.
 
 ---
 
