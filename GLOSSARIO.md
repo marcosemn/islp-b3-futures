@@ -1346,6 +1346,18 @@ O roteiro que o capítulo revisa antes de tratar de muitos testes ao mesmo tempo
 - **A assimetria:** não rejeitar H₀ não é aceitá-la. Pode faltar [poder](#poder-de-um-teste-e-erros-tipo-i-e-ii-statistical-power-type-i-e-type-ii-error) ao teste para ver um efeito que existe.
 - **O problema do capítulo:** com um teste, α controla a chance de um falso positivo. Com muitos, falsos positivos passam a ser quase certos, e é preciso controlar outra coisa (ver [testes múltiplos e Bonferroni](#testes-múltiplos-e-correção-de-bonferroni-multiple-testing-bonferroni-correction)).
 
+### O desafio dos testes múltiplos: p-valores baixos por sorte (*multiple testing problem*)
+Com um teste, um p-valor de 0,002 é forte evidência contra H₀. Com muitos, p-valores baixos aparecem **por acaso**, mesmo que todas as hipóteses nulas sejam verdadeiras. Se m hipóteses nulas verdadeiras são testadas, cada uma com nível α, esperam-se **α·m rejeições**, todas falsas: com α = 0,05 e m = 1.000, cerca de 50 "descobertas" sem efeito nenhum por trás.
+- **As moedas do livro:** jogam-se 1.024 moedas honestas 10 vezes cada. Para uma moeda só, dar 10 coroas seguidas é muito improvável (p-valor ≈ 0,002, contando os dois extremos). Mas, entre 1.024 moedas, espera-se que uma dê 10 coroas (1.024 × 1/1.024 = 1). Concluir que essa moeda é viciada seria um erro.
+- **O corretor do livro:** um corretor manda a 1.024 pessoas uma previsão de alta ou baixa de uma ação, metade com cada palpite, e repete por 10 dias com quem recebeu o palpite certo. No fim, uma pessoa recebeu 10 acertos seguidos e acha que encontrou um gênio, mas foi só seleção.
+- **No mercado:** testar centenas de sinais ou fatores e divulgar os que deram p < 0,05 é o mesmo problema. Por isso Harvey, Liu e Zhu (2016) propõem exigir |t| > 3 para um fator novo, em vez de 2. Neste projeto, os 18 testes do notebook 00 mostram falsos positivos mudando de lugar conforme a amostra cresce (ver [testes múltiplos e Bonferroni](#testes-múltiplos-e-correção-de-bonferroni-multiple-testing-bonferroni-correction)).
+
+### Taxa de erro da família de testes (*family-wise error rate*, FWER)
+Ao testar m hipóteses, os resultados se resumem em contagens: **R** hipóteses rejeitadas, das quais **V** são falsos positivos (H₀ verdadeira, rejeitada; erro tipo I) e **S** são descobertas verdadeiras (H₀ falsa, rejeitada); entre as não rejeitadas, **U** acertos e **W** erros tipo II. Só R é observado. A **FWER** é a probabilidade de cometer **pelo menos um** falso positivo: $\text{FWER} = P(V \ge 1)$.
+- **Cresce rápido com m:** com testes independentes, todas as nulas verdadeiras e nível α em cada um, $\text{FWER} = 1 - (1 - \alpha)^m$. Com α = 0,05: 40% com m = 10, 92% com m = 50 e mais de 99% com m = 100. Com m grande, pelo menos um erro é quase certo.
+- **Controlar a FWER:** escolher o limite de cada teste de modo que a FWER fique abaixo de α. A forma mais simples é a [correção de Bonferroni](#testes-múltiplos-e-correção-de-bonferroni-multiple-testing-bonferroni-correction): rejeitar só os p-valores menores que α/m, o que garante FWER ≤ α mesmo com testes dependentes.
+- **O preço:** com m grande, o limite α/m fica minúsculo, e o teste perde [poder](#poder-de-um-teste-e-erros-tipo-i-e-ii-statistical-power-type-i-e-type-ii-error): para não errar nenhuma vez, deixa-se de ver efeitos que existem. Esse é o motivo de existirem critérios menos rígidos.
+
 ---
 
 ## Validação de modelos
