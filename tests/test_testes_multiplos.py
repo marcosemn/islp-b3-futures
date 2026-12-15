@@ -4,8 +4,8 @@ import pytest
 from scipy import stats
 from statsmodels.stats.multitest import multipletests
 
-from src.testes_multiplos import (estatisticas_pareadas, fdr_reamostragem, grade, max_t_degraus, p_ajustados,
-                                  rejeitar)
+from src.testes_multiplos import (estatisticas_pareadas, fdr_reamostragem, grade, max_t_degraus, mistura_dois_grupos,
+                                  p_ajustados, reality_check_spa, rejeitar, sharpe_deflacionado, tweedie_nucleo)
 
 
 def test_grade_poe_cada_minuto_no_lugar_e_zera_o_resto():
@@ -93,3 +93,57 @@ def test_fdr_reamostragem_conta_rejeicoes_e_falsas_esperadas():
     assert tab["R"].tolist() == [1, 2, 3, 4]
     assert np.allclose(tab["V"], [0, 0.5, 1.0, 1.5])
     assert escolha["corte"] == 2.0 and escolha["R"] == 3
+
+
+def _contagens(n, B, semente):
+    return np.random.default_rng(semente).multinomial(n, np.full(n, 1 / n), size=B)
+
+
+def test_reality_check_com_uma_estrategia_e_o_bootstrap_do_t():
+    rng = np.random.default_rng(5)
+    d = rng.normal(0.3, 1, size=(1, 25))
+    cont = _contagens(25, 2000, 6)
+    r = reality_check_spa(d, cont)
+    mb = cont @ d[0] / 25
+    t = np.sqrt(25) * d.mean() / d.std(ddof=1)
+    esperado = (1 + (np.sqrt(25) * (mb - d.mean()) / d.std(ddof=1) >= t).sum()) / 2001
+    assert np.isclose(r["spa_superior"], esperado) and np.isclose(r["white"], esperado)
+
+
+def test_spa_ordem_das_versoes_e_poder():
+    rng = np.random.default_rng(7)
+    cont = _contagens(30, 2000, 8)
+    ruido = rng.normal(0, 1, size=(40, 30)) - np.linspace(0, 1.5, 40)[:, None]   # sem nenhuma estratégia boa
+    r0 = reality_check_spa(ruido, cont)
+    assert r0["spa_inferior"] <= r0["spa_consistente"] <= r0["spa_superior"]
+    assert r0["spa_consistente"] > 0.05
+    boa = np.vstack([ruido, rng.normal(1.0, 1, size=(1, 30))])                   # uma com Sharpe de 1 por período
+    r1 = reality_check_spa(boa, cont)
+    assert r1["melhor"] == 40 and r1["spa_consistente"] < 0.01
+
+
+def test_tweedie_e_mistura_recuperam_o_encolhimento_conhecido():
+    rng = np.random.default_rng(9)
+    # 80% sem efeito; o resto com μ ~ N(0, 2²); z = μ + N(0, 1)
+    mu = np.where(rng.uniform(size=20_000) < 0.8, 0.0, rng.normal(0, 2, size=20_000))
+    z = mu + rng.normal(size=mu.size)
+    p0, tau, post = mistura_dois_grupos(z)
+    assert abs(p0 - 0.8) < 0.03 and abs(tau - 2) < 0.15
+    # a média a posteriori verdadeira, nos mesmos pontos
+    f0, f1 = 0.8 * stats.norm.pdf(z), 0.2 * stats.norm.pdf(z, 0, np.sqrt(5))
+    verdade = f1 / (f0 + f1) * 4 / 5 * z
+    assert np.abs(post - verdade).max() < 0.1
+    # o núcleo, sem supor a forma dos μ: com μ ~ N(0, 2²), a média a posteriori é 0,8·z
+    mu = rng.normal(0, 2, size=20_000)
+    z = mu + rng.normal(size=mu.size)
+    pts = np.array([-3.0, -1.5, 1.5, 3.0])
+    assert np.allclose(tweedie_nucleo(z, em=pts), 0.8 * pts, atol=0.15)
+
+
+def test_sharpe_deflacionado_aproxima_o_maximo_de_normais():
+    rng = np.random.default_rng(10)
+    maximo = rng.normal(size=(20_000, 100)).max(1).mean()                      # cerca de 2,51
+    sr0, _ = sharpe_deflacionado(0.0, 50, 100, 1.0)
+    assert abs(sr0 / maximo - 1) < 0.02
+    # um Sharpe igual ao esperado por sorte tem probabilidade de 1/2
+    assert np.isclose(sharpe_deflacionado(sr0, 50, 100, 1.0)[1], 0.5)

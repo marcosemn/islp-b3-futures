@@ -129,3 +129,13 @@ def add_forward_return(bars: pd.DataFrame, horizon: int = 1, col: str = "close")
     out = bars.copy()
     out[f"fwd_ret_{horizon}"] = logp.groupby(trading_segments(bars.index)).shift(-horizon) - logp
     return out
+
+
+def spread_de_roll(precos) -> float:
+    """Spread implícito de Roll (1984), na unidade dos preços: 2·√(−cov), em que cov é a covariância entre
+    uma variação de preço e a seguinte. Se o preço justo é um passeio aleatório e cada negócio sai no bid ou
+    no ask com chance de 1/2, independentemente do anterior, o vaivém entre os dois lados dá cov = −s²/4.
+    Devolve NaN quando a covariância não é negativa (o modelo não se aplica)."""
+    d = np.diff(np.asarray(precos, float))
+    cov = np.cov(d[1:], d[:-1])[0, 1]
+    return 2 * np.sqrt(-cov) if cov < 0 else np.nan

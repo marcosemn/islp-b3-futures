@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from src.features import (add_forward_return, add_lags, auction_mask, direct_trade_proxy, front_month,
-                          tick_rule, time_bars, trading_segments)
+                          spread_de_roll, tick_rule, time_bars, trading_segments)
 
 ts = pd.Timestamp
 
@@ -100,3 +100,13 @@ def test_add_lags_nao_atravessa_trechos():
     assert np.isnan(b.loc[ts("2026-11-18 09:00"), "x_l1"])   # não usa o dia anterior
     assert b.loc[ts("2026-11-18 09:01"), "x_l1"] == 4.0
     assert np.isnan(b.loc[ts("2026-11-18 09:01"), "x_l2"])
+
+
+def test_spread_de_roll_recupera_o_spread_do_modelo():
+    # preço justo em passeio aleatório; cada negócio no bid ou no ask, sorteado: spread de 2
+    rng = np.random.default_rng(0)
+    justo = np.cumsum(rng.normal(0, 0.3, size=200_000))
+    lado = rng.choice([-1, 1], size=justo.size)
+    assert abs(spread_de_roll(justo + lado * 1.0) - 2.0) < 0.05
+    # sem vaivém, a covariância não é negativa de forma sistemática: com tendência pura, não há spread
+    assert np.isnan(spread_de_roll(np.arange(100.0) ** 1.5))

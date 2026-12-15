@@ -9,12 +9,17 @@ dados, e as permutações dão o placebo e a distribuição nula por pregões.
 vetorizados nas linhas, para muitas famílias de testes de uma vez.
 `max_t_degraus` controla a FWER com a distribuição conjunta reamostrada das estatísticas (Westfall e Young,
 1993; Romano e Wolf, 2005), que leva em conta a correlação entre os testes.
-`fdr_reamostragem` é o algoritmo 13.4 do livro: a FDR estimada de cada corte com a distribuição nula reamostrada."""
+`fdr_reamostragem` é o algoritmo 13.4 do livro: a FDR estimada de cada corte com a distribuição nula reamostrada.
+`reality_check_spa` pergunta se a melhor de muitas estratégias bate um referencial (White, 2000; Hansen, 2005).
+`tweedie_nucleo` e `mistura_dois_grupos` estimam o efeito verdadeiro de cada teste descontando a seleção
+(bayes empírico; Efron, 2011), e `sharpe_deflacionado` desconta do Sharpe da melhor estratégia o maior Sharpe
+esperado só por sorte (Bailey e López de Prado, 2014)."""
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy import optimize, stats
 
 
 def grade(serie: pd.Series, dias, n_min: int = 570, inicio: str = "09:00") -> np.ndarray:
@@ -135,3 +140,83 @@ def fdr_reamostragem(t, t_nulo, q: float):
     ok = tab[tab["FDR"] <= q]
     escolha = ok.iloc[-1] if len(ok) else None
     return escolha, tab
+
+
+def reality_check_spa(d, contagens):
+    """A melhor de k estratégias bate o referencial? Reality check de White (2000) e SPA de Hansen (2005).
+
+    `d` (k × n): o resultado de cada estratégia menos o do referencial em n períodos (aqui, o resultado de cada
+    pregão contra não operar). `contagens` (B × n): quantas vezes cada período entra em cada reamostra
+    bootstrap (sorteio de períodos inteiros, com reposição). H0: nenhuma estratégia tem média positiva.
+
+    Devolve a estratégia de maior t ("melhor"), o seu t e os p-valores (1 + contagem) / (B + 1):
+    - "white": o máximo de √n·média, sem padronizar, com as médias de todas as estratégias recentradas em zero;
+    - "spa_superior": o mesmo com o t (padronizado), também com todas recentradas;
+    - "spa_consistente": a versão que Hansen recomenda: as estratégias muito ruins (t abaixo de −√(2·log log n))
+      ficam com a própria média negativa e quase não entram no máximo;
+    - "spa_inferior": só as estratégias de média positiva são recentradas.
+    As três versões do SPA ficam em ordem: inferior ≤ consistente ≤ superior. "nulo" traz as B estatísticas
+    reamostradas da versão consistente."""
+    d = np.asarray(d, float)
+    contagens = np.asarray(contagens)
+    n, B = d.shape[1], contagens.shape[0]
+    m, w = d.mean(1), d.std(1, ddof=1)
+    mb = contagens @ d.T / n                                   # B × k: as médias de cada reamostra
+    t = np.sqrt(n) * m / w
+    out = {"melhor": int(np.argmax(t)), "t": float(t.max())}
+    v, vb = np.sqrt(n) * m.max(), np.sqrt(n) * (mb - m).max(1)
+    out["white"] = (1 + (vb >= v).sum()) / (B + 1)
+    T = max(t.max(), 0.0)
+    limite = -np.sqrt(w ** 2 / n * 2 * np.log(np.log(n)))
+    for nome, g in [("spa_superior", m), ("spa_consistente", np.where(m >= limite, m, 0.0)),
+                    ("spa_inferior", np.maximum(m, 0.0))]:
+        tb = np.maximum((np.sqrt(n) * (mb - g) / w).max(1), 0.0)
+        out[nome] = (1 + (tb >= T).sum()) / (B + 1)
+        if nome == "spa_consistente":
+            out["nulo"] = tb
+    return out
+
+
+def tweedie_nucleo(z, sigma0: float = 1.0, em=None):
+    """E[μ | z] pela fórmula de Tweedie, com z = μ + ruído N(0, σ0²): z + σ0²·(log f)'(z), em que f, a densidade
+    de todos os z, é estimada por núcleo gaussiano (banda de Scott). Não supõe nada sobre a distribuição dos μ.
+    Avalia nos pontos `em` (padrão: os próprios z)."""
+    z = np.asarray(z, float)
+    x = z if em is None else np.asarray(em, float)
+    f = stats.gaussian_kde(z)
+    h = 1e-4
+    return x + sigma0 ** 2 * (np.log(f(x + h)) - np.log(f(x - h))) / (2 * h)
+
+
+def mistura_dois_grupos(z, sigma0: float = 1.0, em=None):
+    """Bayes empírico com dois grupos: uma fração π0 dos testes não tem efeito (μ = 0), e o resto tem μ ~ N(0, τ²);
+    então z ~ π0·N(0, σ0²) + (1 − π0)·N(0, σ0² + τ²). Ajusta π0 e τ por máxima verossimilhança e devolve
+    (π0, τ, E[μ | z]), com E[μ | z] = P(com efeito | z) · τ²/(σ0² + τ²) · z, nos pontos `em` (padrão: os próprios z).
+    É a fórmula de Tweedie com a densidade dos z dada pela mistura ajustada."""
+    z = np.asarray(z, float)
+
+    def dens(par, x):
+        p0, tau = 1 / (1 + np.exp(-par[0])), np.exp(par[1])
+        f0 = stats.norm.pdf(x, 0, sigma0)
+        f1 = stats.norm.pdf(x, 0, np.sqrt(sigma0 ** 2 + tau ** 2))
+        return p0, tau, f1, p0 * f0 + (1 - p0) * f1
+
+    r = optimize.minimize(lambda par: -np.log(dens(par, z)[3]).sum(), x0=[1.0, 0.0], method="Nelder-Mead",
+                          options={"xatol": 1e-8, "fatol": 1e-10, "maxiter": 5000})
+    x = z if em is None else np.asarray(em, float)
+    p0, tau, f1, f = dens(r.x, x)
+    return p0, tau, (1 - p0) * f1 / f * tau ** 2 / (sigma0 ** 2 + tau ** 2) * x
+
+
+def sharpe_deflacionado(sr, n, n_testes, var_sr, assimetria=0.0, curtose=3.0):
+    """Sharpe deflacionado (Bailey e López de Prado, 2014).
+
+    `sr`: o Sharpe por período da estratégia escolhida; `n`: o número de períodos; `n_testes`: o número de testes
+    independentes de onde ela saiu; `var_sr`: a variância dos Sharpe entre as estratégias testadas; `assimetria` e
+    `curtose` (não o excesso) dos resultados da escolhida. Devolve (sr0, dsr): sr0 é o maior Sharpe esperado só por
+    sorte entre `n_testes` (pela aproximação do máximo de normais), e dsr, a probabilidade de o Sharpe verdadeiro
+    passar de sr0, com o erro-padrão do Sharpe corrigido pela assimetria e pela curtose."""
+    g = np.euler_gamma
+    sr0 = np.sqrt(var_sr) * ((1 - g) * stats.norm.ppf(1 - 1 / n_testes) + g * stats.norm.ppf(1 - 1 / (n_testes * np.e)))
+    dsr = stats.norm.cdf((sr - sr0) * np.sqrt(n - 1) / np.sqrt(1 - assimetria * sr + (curtose - 1) / 4 * sr ** 2))
+    return sr0, dsr
