@@ -37,13 +37,13 @@ As do WDO, não. Com meio tick por unidade negociada, a reversão de 1 minuto pa
 Com 22 pregões e 136 regras, só efeitos com Sharpe diário perto de 1. As 136 regras correlacionadas valem 54,26 testes independentes pelo corte do máximo de t, e 80% de poder com esse corte exige Sharpe diário de 1,02 (51,95 bps por pregão numa regra de desvio-padrão mediano), contra 0,63 com um teste só. O |t| > 3 de Harvey, Liu e Zhu equivale a 7,33 testes: aqui, frouxo demais ([A9](#a9-o-maior-t-e-o-efeito-que-se-consegue-ver-notebook-seção-9)).
 
 **11. Depois do custo, a melhor regra bate não operar?**
-Não. Cada regra entra nos dois sentidos (272 estratégias), e o teste SPA de Hansen, com bootstrap de pregões, pergunta se a melhor tem resultado médio acima de zero, levando em conta que ela foi escolhida entre 272. No líquido, a melhor (a contrária de imbalance_l2 do WIN com h = 15, com t de 2,2479 no treino) tem p de 0,2663 e rende 1,91 bps por pregão no teste. No bruto, a melhor (a contrária da soma_ret_5 do WDO com h = 1) bate não operar: p de 0,0018 pelo SPA e de 0,0118 pela permutação de pregões. O *reality check* de White, que não padroniza, não vê nem esta (p de 0,4301). As descobertas do WDO só se pagariam com um custo de 0,247 a 0,428 do meio tick por unidade ([A10](#a10-a-melhor-regra-contra-não-operar-reality-check-e-spa-notebook-seção-10)).
+Não. Cada regra entra nos dois sentidos (272 estratégias), e o teste SPA de Hansen, com bootstrap de pregões, pergunta se a melhor tem resultado médio acima de zero, levando em conta que ela foi escolhida entre 272. No líquido, a melhor (a contrária de imbalance_l2 do WIN com h = 15, com t de 2,2479 no treino) tem p de 0,2663 e rende 1,91 bps por pregão no teste. No bruto, a melhor (a contrária da soma_ret_5 do WDO com h = 1) bate não operar: p de 0,0018 pelo SPA e de 0,0118 pela permutação de pregões. O *reality check* de White, que não padroniza, não vê nem esta (p de 0,4301): o máximo das suas reamostras vem quase sempre do WIN, mais volátil. As descobertas do WDO só se pagariam com um custo de 0,247 a 0,428 do meio tick por unidade ([A10](#a10-a-melhor-regra-contra-não-operar-reality-check-e-spa-notebook-seção-10)).
 
 **12. A reversão de 1 minuto é o *bid-ask bounce*?**
-Sim. Nos negócios do WDO, 0,985 das variações de preço são de 1 tick, e a seguinte desfaz 0,882 delas; o spread implícito de Roll é de 0,824 tick. No minuto, o lado do último negócio prevê a variação seguinte em −0,3755 tick no treino e −0,3660 no teste, perto do −s/2 do modelo de Roll (−0,4122). Com o lado na regressão, o sinal do minuto deixa de ser significativo (t de −3,7879 para −1,6548). A reversão de 5 minutos tem, no treino, uma parte além do *bounce* (t de −2,5482), que some no teste (t de 0,1589). A regra captura 0,124 tick por unidade e paga 0,5 tick a mercado: o *bounce* remunera quem oferece liquidez, e não quem a toma ([A11](#a11-o-bid-ask-bounce-notebook-seção-11)).
+Sim, na maior parte. Nos negócios do WDO, 0,985 das variações de preço são de 1 tick, e a seguinte desfaz 0,882 delas; o spread implícito de Roll é de 0,824 tick. No minuto, o lado do último negócio (pelo tick rule, a direção do último tick) prevê a variação seguinte em −0,3755 tick no treino e −0,3660 no teste, perto do −s/2 do modelo de Roll (−0,4122). Com o lado na regressão, o sinal do minuto deixa de ser significativo (t de −3,7879 para −1,6548). A reversão de 5 minutos tem, no treino, uma parte além do *bounce* (t de −2,5482), que some no teste (t de 0,1589). A regra captura 0,124 tick por unidade e paga 0,5 tick a mercado: o *bounce* remunera quem oferece liquidez, e não quem a toma ([A11](#a11-o-bid-ask-bounce-notebook-seção-11)).
 
 **13. Dava para prever, só com o treino, quanto as descobertas rendem depois?**
-Em boa parte. O Bayes empírico com uma mistura de dois grupos (0,600 das regras sem efeito) encolhe as 6 descobertas para 0,676 do resultado do treino, na mediana; o teste entregou 0,556. Nas descobertas, o erro quadrático médio no teste cai de 0,2901 para 0,1385. A mistura acerta a reversão de 1 minuto (prevê −44,782 bps por pregão, e o teste deu −48,485) e erra a soma_ret_5 com h = 1 (−35,228 contra −2,484). O Sharpe deflacionado, com a variância do Sharpe sem efeito medida nos placebos, é de 0,8983 para a melhor estratégia bruta e de 0,3655 para a líquida. A receita do artigo, com a variância entre as estratégias, quebra com o custo ([A12](#a12-encolhimento-e-sharpe-deflacionado-notebook-seção-12)).
+Em boa parte. O Bayes empírico com uma mistura de dois grupos (0,600 das regras sem efeito) encolhe as 6 descobertas para 0,676 do resultado do treino, na mediana; o teste entregou 0,556. No zoológico inteiro, encolher reduz o erro do treino sem encolher, mas empata com prever zero; nas 6 descobertas, o ruído do teste é grande demais para ordenar os métodos pelo erro quadrático. A mistura acerta a reversão de 1 minuto (prevê −44,782 bps por pregão, e o teste deu −48,485) e erra a soma_ret_5 com h = 1 (−35,228 contra −2,484). O Sharpe deflacionado, com a variância do Sharpe sem efeito medida nos placebos, é de 0,8983 para a melhor estratégia bruta e de 0,3655 para a líquida. A receita do artigo, com a variância entre as estratégias, quebra com o custo ([A12](#a12-encolhimento-e-sharpe-deflacionado-notebook-seção-12)).
 
 ---
 
@@ -73,7 +73,7 @@ Em boa parte. O Bayes empírico com uma mistura de dois grupos (0,600 das regras
 14. **Encolhimento e Sharpe deflacionado:**
     - **o desvio-padrão sem efeito:** s0 é o desvio-padrão do t por pregões nos placebos;
     - **os dois métodos:** a mistura de dois grupos, com π0 e τ por máxima verossimilhança (Nelder-Mead); e o Tweedie, com a densidade dos 136 t por núcleo gaussiano (banda de Scott) e a derivada do log por diferença central;
-    - **a previsão e o alvo:** a previsão é E[μ | t]/√22; o alvo é o resultado médio do teste dividido pelo desvio-padrão diário do treino, na regra que segue o sinal;
+    - **a previsão e o alvo:** a previsão é E[μ | t]/√22; o alvo é o resultado médio do teste dividido pelo desvio-padrão diário do treino, na regra que segue o sinal. O ruído do alvo é a variância diária do teste dividida por 10 e pela variância diária do treino;
     - **o Sharpe deflacionado:** N é 0,05 dividido pelo p unilateral do corte do máximo de t; V é s0²/22 (a versão recomendada) ou a variância dos Sharpe das 272 estratégias; a assimetria e a curtose são as dos resultados diários da melhor estratégia.
 
 ---
@@ -272,9 +272,9 @@ Os cortes de |t| a 5% são de 4,164 pelo Scheffé e de 6,477 pelo Hotelling.
 | SPA, versões superior e inferior | 0,0019 e 0,0016 | 0,517 e 0,1824 |
 | Média no teste (bps/pregão) e t | 2,4837; 0,0678 | 1,9076; 0,1769 |
 
-- **O White não padroniza:** o maior resultado médio das reamostras vem das estratégias do WIN, de desvio-padrão diário bem maior, e a melhor do WDO passa despercebida.
-- **No líquido, o recentramento pesa:** o custo deixa muitas estratégias bem abaixo de zero, e recentrá-las infla a nula (White e versão superior).
-- **Com 22 pregões, o SPA é otimista:** para o mesmo maior t do bruto, a permutação de pregões dá p de 0,0118, e o quantil de 95% da nula é de 3,854, contra 3,224 no SPA, que padroniza com o desvio-padrão da amostra original.
+- **O White não padroniza:** o maior resultado médio recentrado vem de uma estratégia do WIN, de desvio-padrão diário bem maior, em 0,941 das reamostras, e a melhor do WDO passa despercebida.
+- **No líquido, o recentramento pesa:** o custo deixa muitas estratégias bem abaixo de zero. Recentradas (versão superior), elas inflam a nula, e o p é de 0,517; sem recentrar as claramente ruins, cai para 0,2663. O White tem os dois problemas.
+- **Com 22 pregões, o SPA é otimista:** para o mesmo maior t do bruto, a permutação de pregões dá p de 0,0118 (o p ajustado pelo máximo de t, A6), e o quantil de 95% da nula é de 3,854, contra 3,224 no SPA, que padroniza com o desvio-padrão da amostra original.
 - **O custo de equilíbrio das descobertas (fração do meio tick):**
 
 | Ativo | Sinal | h | Bruto, treino (bps/pregão) | Giro (unidades/pregão) | Custo que zera o líquido |
@@ -313,7 +313,8 @@ Os cortes de |t| a 5% são de 4,164 pelo Scheffé e de 6,477 pelo Hotelling.
 | Desvio-padrão da variação do minuto | 4,0952 | 5,1511 | 20,3875 | 19,3798 |
 | Vaivém ÷ variância do minuto (s²/2) | 0,0203 | 0,0127 | 0,0011 | 0,0011 |
 
-- **A reversão de 1 minuto do WDO é, na maior parte, o *bounce*:** o lado do último negócio prevê a variação seguinte perto do que o modelo de Roll diz, e, com ele, o sinal do minuto deixa de ser significativo.
+- **Num passeio aleatório, a variação seguinte desfaria metade das variações;** no WDO, desfaz 0,882.
+- **A reversão de 1 minuto do WDO é, na maior parte, o *bounce*:** o lado do último negócio prevê a variação seguinte perto do que o modelo de Roll diz, e, com ele, o sinal do minuto deixa de ser significativo. Como o tick rule usa o próprio preço, o lado é a direção do último tick: a reversão do minuto é, na maior parte, a reversão do último tick.
 - **A parte da reversão de 5 minutos além do *bounce* não se repete:** no teste, ela some mesmo sem o lado, como a soma_ret_5 com h = 1 nas regras (A7).
 - **No WIN, o *bounce* existe, mas é uma fração mínima da variância do minuto,** e as regras não o capturam.
 - **A regra contrária de 1 minuto do WDO captura 0,1131 bps por unidade negociada (0,124 tick)** e paga 0,5 tick por unidade a mercado.
@@ -331,6 +332,7 @@ Os cortes de |t| a 5% são de 4,164 pelo Scheffé e de 6,477 pelo Hotelling.
 | Zero (nenhum efeito) | 0,2443 | 0,2778 | |
 
 - **O teste entregou 0,556 do treino** nas 6 descobertas (mediana).
+- **O piso de ruído:** só o sorteio dos 10 pregões de teste daria um erro quadrático médio de 0,2004 nas 136 regras e de 0,5176 nas 6 descobertas. No zoológico, encolher tira o excesso do treino sem encolher e empata com prever zero. Nas 6 descobertas, o ruído esperado passa de todos os erros observados, e o erro quadrático não ordena os métodos: no teste, o desvio-padrão diário delas foi de 2,388 vezes o do treino (mediana), contra 1,205 nas 136 regras. Escolher pelo t também favorece regras cujo desvio-padrão saiu baixo no treino.
 
 | Ativo | Sinal | h | Encolhimento, mistura | Treino (bps/pregão) | Previsto pela mistura | Teste |
 |---|---|---|---|---|---|---|
@@ -351,7 +353,7 @@ Os cortes de |t| a 5% são de 4,164 pelo Scheffé e de 6,477 pelo Hotelling.
 | Líquido | sem efeito (placebos) | 0,4793 | 0,0498 | 0,5709 | 0,3655 |
 
 - **A receita do artigo mistura sorte, efeitos reais e custos:** no líquido, a variância entre as estratégias vem do custo, e o SR0 fica absurdo.
-- **O Sharpe deflacionado é conservador:** lido como 1 − p, dá 0,1017 para a melhor bruta, contra 0,0118 da permutação para o mesmo maior t.
+- **O Sharpe deflacionado é conservador:** 1 − Sharpe deflacionado, lido como p-valor, dá 0,1017 para a melhor bruta, contra 0,0118 da permutação para o mesmo maior t.
 
 ![O encolhimento previsto e o do teste](../figures/ch13_encolhimento.png)
 
@@ -386,7 +388,6 @@ Os cortes de |t| a 5% são de 4,164 pelo Scheffé e de 6,477 pelo Hotelling.
 - O resultado diário de cada regra calculado pelas somas de `estatisticas_pareadas` é igual ao da soma direta nos pregões de treino (conferido dentro do notebook).
 - Os placebos por pregões rejeitam perto de 5% em cada horizonte (A2), o que confere a calibração do t por pregões antes de usá-lo nas correções.
 - Todas as escolhas (direção das regras, conjuntos de descobertas, contraste) usam só o treino; o teste só entra nas tabelas de resultado.
-- O lado do último negócio pelo tick rule do notebook é o de `tick_rule()`, o mesmo das barras.
 - O notebook roda em cerca de 40 s.
 
 **Reprodução.**
