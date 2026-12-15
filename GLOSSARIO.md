@@ -1353,8 +1353,23 @@ Com um teste, um p-valor de 0,002 é forte evidência contra H₀. Com muitos, p
 - **No mercado:** testar centenas de sinais ou fatores e divulgar os que deram p < 0,05 é o mesmo problema. Por isso Harvey, Liu e Zhu (2016) propõem exigir |t| > 3 para um fator novo, em vez de 2. Neste projeto, os 18 testes do notebook 00 mostram falsos positivos mudando de lugar conforme a amostra cresce (ver [testes múltiplos e Bonferroni](#testes-múltiplos-e-correção-de-bonferroni-multiple-testing-bonferroni-correction)).
 
 ### Taxa de erro da família de testes (*family-wise error rate*, FWER)
-Ao testar m hipóteses, os resultados se resumem em contagens: **R** hipóteses rejeitadas, das quais **V** são falsos positivos (H₀ verdadeira, rejeitada; erro tipo I) e **S** são descobertas verdadeiras (H₀ falsa, rejeitada); entre as não rejeitadas, **U** acertos e **W** erros tipo II. Só R é observado. A **FWER** é a probabilidade de cometer **pelo menos um** falso positivo: $\text{FWER} = P(V \ge 1)$.
-- **Cresce rápido com m:** com testes independentes, todas as nulas verdadeiras e nível α em cada um, $\text{FWER} = 1 - (1 - \alpha)^m$. Com α = 0,05: 40% com m = 10, 92% com m = 50 e mais de 99% com m = 100. Com m grande, pelo menos um erro é quase certo.
+**Definição:** a FWER é a **probabilidade de rejeitar erroneamente pelo menos uma hipótese nula verdadeira** entre as m testadas, ou seja, de cometer pelo menos um falso positivo. Não é uma fração de hipóteses, nem a chance de deixar de rejeitar uma nula falsa.
+
+Os resultados de m testes se resumem numa tabela:
+
+| | H₀ verdadeira | H₀ falsa | Total |
+|---|---|---|---|
+| **Rejeitada** | V (falsos positivos, erro tipo I) | S (descobertas verdadeiras) | R |
+| **Não rejeitada** | U (acertos) | W (falsos negativos, erro tipo II) | m − R |
+| **Total** | m₀ | m − m₀ | m |
+
+Um **falso positivo** é uma hipótese nula **verdadeira que rejeitamos**; um **falso negativo**, uma nula **falsa que não rejeitamos**. Só R se observa; V, S, U, W e m₀ dependem de saber quais nulas são verdadeiras. Na notação da tabela, $\text{FWER} = P(V \ge 1)$.
+- **A FWER depende da dependência entre os testes.** Suponha que todas as m nulas sejam verdadeiras e que cada uma seja testada no nível α. A FWER vai de um extremo a outro conforme a dependência:
+  - **testes idênticos** (o mesmo teste repetido m vezes): ou todos erram, ou nenhum, e a FWER é α;
+  - **testes independentes:** $\text{FWER} = 1 - P(V = 0) = 1 - (1 - \alpha)^m$, que cresce rápido com m. Com α = 0,05: 40% com m = 10, 92% com m = 50 e mais de 99% com m = 100;
+  - **qualquer dependência:** a FWER nunca passa de $\min(1, m\alpha)$, pela desigualdade da união, e é esse limite que o Bonferroni usa.
+- **Sem saber a dependência, não dá para calcular a FWER.** Testando 1.000 hipóteses e rejeitando quando p < 0,01: se os testes forem independentes e as nulas verdadeiras, a FWER é $1 - 0{,}99^{1000} \approx 0{,}99996$; se forem 1.000 cópias do mesmo teste, é 0,01. Sem a dependência, a resposta certa é "não há informação suficiente". Testes positivamente correlacionados, comuns na prática (vários horizontes do mesmo sinal, ativos que andam juntos), ficam no meio do caminho.
+- **Cresce com m:** com um corte fixo por teste, mais testes significam mais chances de errar, e a FWER aumenta (no caso independente, para quase 1). Para mantê-la em α, o corte de cada teste precisa cair conforme m cresce.
 - **Controlar a FWER:** escolher o limite de cada teste de modo que a FWER fique abaixo de α. A forma mais simples é o [método de Bonferroni](#método-de-bonferroni-bonferroni-method): rejeitar só os p-valores menores que α/m, o que garante FWER ≤ α mesmo com testes dependentes.
 - **O preço:** com m grande, o limite α/m fica minúsculo, e o teste perde [poder](#poder-de-um-teste-e-erros-tipo-i-e-ii-statistical-power-type-i-e-type-ii-error): para não errar nenhuma vez, deixa-se de ver efeitos que existem. Esse é o motivo de existirem critérios menos rígidos, como a [taxa de falsas descobertas](#taxa-de-falsas-descobertas-false-discovery-rate-fdr).
 
@@ -1376,6 +1391,7 @@ Uma versão do Bonferroni em degraus (*step-down*) que também mantém a [FWER](
 - **Por que rejeita pelo menos o mesmo que o Bonferroni:** o primeiro corte é igual ao do Bonferroni, e os seguintes só ficam maiores. Tudo o que o Bonferroni rejeita, o Holm também rejeita, e às vezes mais. Como os dois garantem FWER ≤ α (o Holm também sem supor nada sobre a dependência entre os testes), o Holm é sempre a melhor escolha.
 - **O corte depende dos dados:** no Bonferroni, o limite α/m depende só de m. No Holm, o limite efetivo depende de quantos p-valores pequenos existem: no gráfico das aulas, a linha do Bonferroni é horizontal e a do Holm é uma curva que sobe, $\alpha/(m + 1 - j)$, e os pontos entre as duas são rejeitados só pelo Holm.
 - **Exemplo do livro (gestores de fundos):** com os p-valores 0,006, 0,918, 0,012, 0,601 e 0,756 e α = 0,05, ordena-se: 0,006 < 0,05/5 = 0,01, rejeita; 0,012 < 0,05/4 = 0,0125, rejeita; 0,601 > 0,05/3, para. O Holm rejeita os gestores 1 e 3; o Bonferroni, só o 1.
+- **Exemplo da lista (m = 10, α = 0,05):** com os p-valores 0,1; 0,3; 0,012; 0,001; 0,03; 0,0002; 0,05; 0,5; 0,99; 0,008, o Bonferroni (corte 0,005) rejeita só a 4ª (0,001) e a 6ª (0,0002); a 10ª (0,008) fica acima do corte. O Holm ordena: 0,0002 < 0,005, rejeita; 0,001 < 0,05/9 ≈ 0,0056, rejeita; 0,008 > 0,05/8 = 0,00625, para. Aqui os dois rejeitam as mesmas duas hipóteses: o Holm nunca rejeita menos, mas pode empatar.
 - **No Python:** `multipletests(pvalores, alpha=0.05, method="holm")`, que devolve as decisões e os p-valores ajustados.
 
 ### Taxa de falsas descobertas (*false discovery rate*, FDR)
@@ -1383,7 +1399,7 @@ Com as contagens da [FWER](#taxa-de-erro-da-família-de-testes-family-wise-error
 - **Para que serve:** a FWER controla a chance de **pelo menos um** falso positivo, o que, com m grande, obriga a cortes tão rígidos que quase nada é rejeitado. Nos exemplos das aulas, quem testa 20.000 candidatos a remédio quer uma lista menor de promissores para investigar e aceita que alguns sejam alarmes falsos, desde que não sejam muitos. É a pergunta que a FDR responde.
 - **Como ler, sem errar:** é uma garantia **em média** (sobre repetições do estudo), não para cada lista: numa lista em particular, a fração de falsas pode passar de q. É um limite **superior**, não inferior. E não é a chance de pelo menos uma falsa descoberta, que é a FWER.
 - **Que q usar:** não há convenção como o 5%; valores como 10% ou 20% são comuns em triagens exploratórias, em que as descobertas ainda vão ser checadas.
-- **Relação com a FWER:** se todas as nulas forem verdadeiras, qualquer rejeição é falsa, V/R = 1 sempre que R > 0, e a FDR é igual à FWER.
+- **Relação com a FWER:** se todas as nulas forem verdadeiras, qualquer rejeição é falsa, V/R = 1 sempre que R > 0, e a FDR é igual à FWER. Com um corte fixo de p-valor (como 0,05), ela cresce com m, como a FWER; havendo nulas falsas, a FDR depende de quantas são e do poder dos testes. A conta (m · 0,05)/m dá a fração esperada de testes rejeitados por engano entre **todos** os m, não a FDR, que divide pelas **rejeições**.
 - **No mercado:** Barras, Scaillet e Wermers (2010) usam a FDR para estimar quantos fundos com alfa "significativo" tiveram só sorte.
 
 ### Método de Benjamini-Hochberg (*Benjamini-Hochberg procedure*)
