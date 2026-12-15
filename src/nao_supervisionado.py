@@ -16,7 +16,7 @@ from src.features import trading_segments
 
 
 def matriz_dias(barras: pd.DataFrame, largura: int = 30, inicio: str = "09:00", fim: str = "18:30",
-                atraso_min=None) -> pd.DataFrame:
+                atraso_min=None, paridade: int | None = None) -> pd.DataFrame:
     """Uma linha por pregão e uma coluna por janela de `largura` minutos, de `inicio` a `fim`, com o log
     da volatilidade realizada da janela: 0,5·log da média dos log-retornos de 1 minuto ao quadrado, em
     bps (o log da volatilidade por minuto).
@@ -27,11 +27,16 @@ def matriz_dias(barras: pd.DataFrame, largura: int = 30, inicio: str = "09:00", 
 
     `atraso_min` troca o relógio: um número de minutos, ou um por pregão (indexado pela data), a
     subtrair do horário de Brasília antes de cortar as janelas; com o atraso de Nova York (60 ou 120
-    minutos, conforme o horário de verão dos EUA), as janelas ficam no relógio de lá."""
+    minutos, conforme o horário de verão dos EUA), as janelas ficam no relógio de lá.
+
+    `paridade` (0 ou 1) usa só os retornos das barras de minuto par ou ímpar: as duas metades medem a
+    mesma janela de forma independente, para a confiabilidade por metades."""
     t = barras.index
     seg = trading_segments(t)
     r = np.diff(1e4 * np.log(barras["close"].to_numpy(float)), prepend=np.nan)
     r[np.r_[True, seg[1:] != seg[:-1]]] = np.nan
+    if paridade is not None:
+        r[np.asarray(t.minute) % 2 != paridade] = np.nan
     dia = t.normalize()
     minuto = np.asarray(t.hour * 60 + t.minute, float)
     if atraso_min is not None:

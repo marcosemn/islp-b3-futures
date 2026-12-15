@@ -19,7 +19,7 @@ Uma clara: o nível do dia. Pela análise paralela, só a 1ª componente dos pre
 No WDO, sim; no WIN, não. Com o preenchimento de matrizes de posto 1, o R² da tarde no teste é de 27,69% no WDO contra as médias das colunas, e a regra simples do nível do dia (as médias das colunas mais o desvio médio da manhã) chega a 33,89%. No WIN, os dois pioram (−8,10% e −5,69%). Com 2 ou mais componentes, o algoritmo do livro sobreajusta, e o erro dispara ([A4](#a4-preenchimento-de-matrizes-notebook-seção-4)).
 
 **5. Existem tipos de dia?**
-Não nestes 22 pregões. Nenhuma partição do k-means passa de um nulo gaussiano sem grupos (p de 0,505 a 1,000): uma única normal com a mesma covariância produz grupos tão separados quanto os reais. As silhuetas são baixas, e as mais altas vêm de grupos de 1 ou 2 pregões ([A5](#a5-k-means-notebook-seção-5) e [A7](#a7-os-grupos-existem-notebook-seção-7)).
+Não nestes 22 pregões. Nenhuma partição do k-means passa de um nulo gaussiano sem grupos (p de 0,505 a 1,000): uma única normal com a mesma covariância produz grupos tão separados quanto os reais. As silhuetas são baixas, e as mais altas vêm de grupos de 1 ou 2 pregões. Isso quer dizer que não há grupos **separados**, e não que os pregões sejam iguais: a própria diferença entre outubro e novembro, tomada como partição, separa os pregões menos que o k-means separa dados gaussianos sem grupos, e o teste não a veria ([A5](#a5-k-means-notebook-seção-5), [A7](#a7-os-grupos-existem-notebook-seção-7) e [A10](#a10-o-ruído-de-medição-da-forma-do-dia-notebook-seção-10)).
 
 **6. O agrupamento resiste às escolhas que o livro diz que importam?**
 Não. As partições mudam com a reamostragem de pregões (ARI de 0,336 a 0,680), com a ligação (as ligações simples e média isolam pregões um a um), com a distância e com decisões pequenas (ARI com a referência de −0,070 a 1,000). Os 20 inícios do laboratório do livro param num ótimo local do k-means em 5 de 8 casos. No WIN, procurando entre as variações, o ARI com a divisão outubro × novembro vai de −0,006 a 0,601: sempre aparece um agrupamento que parece separar os períodos ([A5](#a5-k-means-notebook-seção-5) a [A7](#a7-os-grupos-existem-notebook-seção-7)).
@@ -28,10 +28,16 @@ Não. As partições mudam com a reamostragem de pregões (ARI de 0,336 a 0,680)
 Formam um corte num contínuo de agitação. Com K = 2, o grupo menor é o dos minutos agitados (22,79% dos minutos do WDO), concentrado em 5 pregões, e 26/10 tem 17,19% dele. A direção do corte se repete entre metades de pregões, mas o lugar depende da metade em que está 26/10 ([A8](#a8-grupos-de-minutos-notebook-seção-8)).
 
 **8. A forma do dia segue o relógio de Nova York?**
-No WIN, sim. A diferença entre a volatilidade da meia hora da abertura de Nova York e a da meia hora seguinte troca de sinal no relógio de Brasília quando os EUA saem do horário de verão (0,352 em outubro e −0,167 em novembro), e nenhuma de 5.000 permutações alcança essa diferença. No relógio de Nova York, fica estável (0,352, 0,471 e 0,383 no teste). No WDO, o efeito é menor e não muda. A PCA e o agrupamento não isolam essa estrutura, que mexe em 2 das 19 janelas ([A9](#a9-a-abertura-de-nova-york-e-o-horário-de-verão-dos-eua-notebook-seção-9)).
+No WIN, sim. A diferença entre a volatilidade da meia hora da abertura de Nova York e a da meia hora seguinte troca de sinal no relógio de Brasília quando os EUA saem do horário de verão (0,352 em outubro e −0,167 em novembro), e nenhuma de 5.000 permutações alcança essa diferença. No relógio de Nova York, fica estável (0,352, 0,471 e 0,383 no teste). No WDO, o efeito é menor e não muda. A PCA e o agrupamento não isolam essa estrutura, que mexe em 2 das 19 janelas. Medida pela mudança do horário de verão, a abertura de lá acrescenta 35,704% à volatilidade da meia hora do WIN, e a meia hora seguinte, 23,475%; o fechamento de Nova York não aparece. Mesmo assim, o perfil fixo no relógio de Brasília prevê a forma de cada pregão quase tão bem quanto o modelo de dois relógios ([A9](#a9-a-abertura-de-nova-york-e-o-horário-de-verão-dos-eua-notebook-seção-9) e [A11](#a11-os-dois-relógios-na-curva-inteira-notebook-seção-11)).
 
 **9. Os métodos do livro servem com minutos encadeados?**
 Dão as estimativas certas e prometem precisão demais. O bootstrap da PCA com minutos sorteados dá um erro-padrão da PVE da 1ª componente de 0,4261 ponto no WDO, contra 3,0517 com pregões inteiros. Na escolha de M, as entradas sorteadas prometem um erro de 0,0812, e o teste entrega 0,1329, perto dos 0,1350 prometidos pelas tardes inteiras. Os grupos de minutos se repetem com ARI de 0,858 entre metades de minutos e de 0,120 entre metades de pregões ([A1](#a1-componentes-principais-das-features-dos-minutos-notebook-seção-1), [A4](#a4-preenchimento-de-matrizes-notebook-seção-4) e [A8](#a8-grupos-de-minutos-notebook-seção-8)).
+
+**10. Quanto da forma de cada meia hora é ruído de medição?**
+Mais de um terço: 36,547% no WDO e 39,171% no WIN, em janelas de 30 minutos. Medida duas vezes, com os retornos dos minutos pares e com os dos ímpares, a forma tem confiabilidade mediana de 0,635 e 0,608; o nível do dia, 0,984 e 0,982. Com janelas de 1 hora, a forma sobe para 0,806 e 0,759, e ainda nenhum agrupamento passa do nulo ([A10](#a10-o-ruído-de-medição-da-forma-do-dia-notebook-seção-10)).
+
+**11. A cada hora do pregão, quanto se prevê da volatilidade do resto do dia?**
+No WDO, bastante; no WIN, quase nada. A melhor previsão é o "HAR das janelas", que soma às médias das colunas o desvio da última meia hora e o desvio médio do dia até ali, com pesos do treino. Na média das previsões feitas das 10h às 16h, o R² contra as médias das colunas é de 51,31% na próxima meia hora e de 29,85% no resto do dia no WDO (erros-padrão de 13,19 e 13,79 pontos), e de 13,57% e 4,75% no WIN, dentro do erro ([A12](#a12-a-previsão-do-resto-do-dia-a-cada-hora-notebook-seção-12)).
 
 ---
 
@@ -48,6 +54,9 @@ Dão as estimativas certas e prometem precisão demais. O bootstrap da PCA com m
 9. **Validação do agrupamento:** nulo gaussiano com 200 conjuntos de 22 pregões sorteados de uma normal com a média e a covariância reais, com o mesmo k-means (5 inícios) nos dados reais e nos do nulo; estabilidade com 200 reamostras de pregões; validação externa pelo ARI com a divisão outubro × novembro, com 5.000 permutações dos rótulos.
 10. **Grupos de minutos:** k-means nas 40 features que não são o horário (as 48 menos minuto, as 6 faixas de horário e minuto_ny), padronizadas.
 11. **Relógio de Nova York:** atraso de 60 minutos em relação a Brasília até 30/10 e de 120 depois de 01/11, quando os EUA saem do horário de verão. O teste de permutação entre outubro e novembro é bicaudal, com 5.000 permutações dos pregões.
+12. **Ruído de medição:** cada janela medida com os retornos dos minutos pares e com os dos ímpares, nos 21 pregões de treino sem 26/10; a confiabilidade é a correlação entre as metades levada à medida inteira pela fórmula de Spearman-Brown, 2ρ/(1 + ρ). O teste de grupos com janelas de 1 hora repete o da seção 7 (200 conjuntos gaussianos, 5.000 permutações).
+13. **Os dois relógios:** a forma de cada pregão (o log da volatilidade menos a média do dia) como um perfil livre no relógio de Brasília mais quatro eventos de Nova York escolhidos antes de olhar os dados (8h30, 9h30, 10h e 15h30 de lá), por mínimos quadrados, com erros-padrão de 1.000 reamostras de pregões dentro de cada período. Modelos comparados pela validação deixando um pregão de fora (21 pregões de treino) e no teste.
+14. **A previsão do resto do dia:** às 10h, 11h, …, 16h, o log da volatilidade de cada meia hora que falta, a partir das médias das colunas dos pregões anteriores. Os pesos do HAR das janelas vêm do treino, com as médias das colunas dos outros pregões de treino. O teste segue a ordem dos pregões, com todos os anteriores, e o erro-padrão vem de 2.000 reamostras dos 10 pregões de teste.
 
 ---
 
@@ -171,6 +180,58 @@ Dão as estimativas certas e prometem precisão demais. O bootstrap da PCA com m
 
 ![A forma do dia nos relógios de Brasília e de Nova York](../figures/ch12_nova_york.png)
 
+### A10. O ruído de medição da forma do dia (notebook, seção 10)
+
+| Ativo | Janela (minutos) | Nível do dia: confiabilidade | Forma: confiabilidade mediana | Forma: menor | Forma: maior | Forma: ruído (%) |
+|---|---|---|---|---|---|---|
+| WDO | 30 | 0,984 | 0,635 | 0,061 | 0,859 | 36,547 |
+| WDO | 60 | 0,976 | 0,806 | 0,648 | 0,884 | 19,436 |
+| WIN | 30 | 0,982 | 0,608 | −0,187 | 0,882 | 39,171 |
+| WIN | 60 | 0,974 | 0,759 | 0,044 | 0,881 | 24,058 |
+
+- **O nível é a média de 19 janelas, e os erros se cancelam; cada janela, sozinha, não.** Por isso a única estrutura clara dos pregões é o nível (A3).
+- **Com janelas de 1 hora, os grupos continuam sem passar do nulo** (p de 0,390 a 1,000), mas, no WIN, o k-means com nível e forma separa outubro de novembro com ARI de 0,508 (K = 2) e 0,464 (K = 3), e nenhuma das 5.000 permutações chega lá. É mais uma variação entre muitas (A7), escolhida antes de ver o resultado, pelo ruído.
+- **O teste de grupos não vê uma diferença do tamanho da de outubro × novembro:** como partição, a divisão por período tem razão entre a variação dentro dos grupos e a total de 0,917 (WDO) e 0,769 (WIN), com nível e forma em janelas de 30 minutos, contra uma mediana de 0,558 e 0,576 do k-means em dados gaussianos sem grupos. Em todos os 200 conjuntos do nulo, nas duas representações e nas duas larguras, o k-means separa mais que a divisão por período.
+
+![Confiabilidade da forma em cada meia hora](../figures/ch12_ruido.png)
+
+### A11. Os dois relógios na curva inteira (notebook, seção 11)
+
+| Ativo | Evento de Nova York | Meia hora de Brasília (outubro → novembro) | Coeficiente (log) | Erro-padrão | Efeito na volatilidade (%) |
+|---|---|---|---|---|---|
+| WDO | dados dos EUA (8h30) | 09:30 → 10:30 | 0,131 | 0,077 | 14,019 |
+| WDO | abertura (9h30) | 10:30 → 11:30 | 0,111 | 0,073 | 11,708 |
+| WDO | 10h (dados e 2ª meia hora) | 11:00 → 12:00 | 0,091 | 0,066 | 9,517 |
+| WDO | última meia hora (15h30) | 16:30 → 17:30 | 0,030 | 0,081 | 3,021 |
+| WIN | dados dos EUA (8h30) | 09:30 → 10:30 | 0,080 | 0,042 | 8,358 |
+| WIN | abertura (9h30) | 10:30 → 11:30 | 0,305 | 0,042 | 35,704 |
+| WIN | 10h (dados e 2ª meia hora) | 11:00 → 12:00 | 0,211 | 0,049 | 23,475 |
+| WIN | última meia hora (15h30) | 16:30 → 17:30 | −0,012 | 0,142 | −1,164 |
+
+- **Os eventos são identificados pela mudança de horário:** com um perfil livre em cada relógio, uma queda suave ao longo do dia poderia ser atribuída a qualquer um dos dois. Só um evento pontual que muda de lugar separa os relógios.
+- **Para prever a forma de cada pregão, o relógio de Brasília basta:** na validação deixando um pregão de fora, o modelo de dois relógios erra 0,0016 a menos que o de Brasília no WIN (erro-padrão de 0,0011) e 0,0005 a mais no WDO (0,0008), contra erros de 0,0789 e 0,0674; no teste, erra 0,0013 a mais no WIN (0,0011). Só Nova York e um perfil por período também ficam a menos de dois erros-padrão do modelo de Brasília.
+- **O que sobra fica no fim da tarde:** as tardes de outubro do WIN, depois das 15h, ficam acima do modelo, em relação à média do dia, e o fechamento de Nova York não explica isso.
+- **Placebo:** em 26/11, Dia de Ação de Graças nos EUA, com a bolsa de lá fechada, o contraste da abertura de Nova York no WIN foi de 0,174, contra uma média de 0,445 (desvio-padrão de 0,256) nos outros pregões com o relógio de novembro; 4 de 22 ficaram abaixo dele. Vai na direção esperada, com um pregão só.
+
+![A forma média do dia e o modelo de dois relógios](../figures/ch12_dois_relogios.png)
+
+### A12. A previsão do resto do dia a cada hora (notebook, seção 12)
+
+R² no teste contra as médias das colunas (%), na média das previsões das 10h às 16h, com o erro-padrão em pontos:
+
+| Ativo | Alvo | HAR das janelas | Nível do dia | Posto 1 | Última meia hora |
+|---|---|---|---|---|---|
+| WDO | próxima meia hora | 51,31 (13,19) | 47,94 (13,45) | 42,00 (13,56) | 32,42 (21,19) |
+| WDO | resto do dia | 29,85 (13,79) | 25,98 (14,26) | 17,89 (13,55) | 0,89 (18,42) |
+| WIN | próxima meia hora | 13,57 (11,55) | 2,16 (11,68) | 2,00 (10,80) | −7,98 (18,71) |
+| WIN | resto do dia | 4,75 (5,23) | −2,44 (7,14) | −4,21 (8,82) | −10,19 (10,98) |
+
+- **A memória curta serve para a próxima meia hora; para o resto do dia, pesa o nível:** os pesos do HAR das janelas, no WDO, são de 0,418 para a última meia hora e 0,386 para o desvio médio do dia na próxima meia hora, e de 0,152 e 0,58 nas seguintes.
+- **No WDO, o nível do dia já se conhece às 10h:** o R² do resto do dia com o HAR das janelas é de 44,79% às 10h e cai até 19,00% às 16h. No WIN, a primeira hora engana: às 10h, o nível do dia dá R² de −44,61% no resto do dia.
+- **Às 12h, os números conferem com A4:** o nível do dia e o posto 1 dão 33,89% e 27,69% no resto do dia do WDO.
+
+![R² da previsão do resto do dia, por hora](../figures/ch12_resto_do_dia.png)
+
 ---
 
 ## Apêndice técnico
@@ -190,12 +251,17 @@ Dão as estimativas certas e prometem precisão demais. O bootstrap da PCA com m
 | A7 | Validação | normal multivariada com `method="eigh"`; `KMeans(n_init=5)` nos dados reais e no nulo; bootstrap com classificação pelos centroides; `ari_permutacoes(a, b, perms)` de `src/nao_supervisionado.py` |
 | A8 | Grupos de minutos | `KMeans(n_init=4)` nas metades e `n_init=10` do treino para o teste; diferença entre os dois centroides como direção do corte |
 | A9 | Relógio de Nova York | `matriz_dias(barras, inicio="09:30", fim="11:00", atraso_min=...)`, com o atraso de cada pregão; permutação dos pregões entre outubro e novembro |
+| A10 | Ruído de medição | `matriz_dias(barras, largura=..., paridade=0 ou 1)`; correlação entre as metades e Spearman-Brown; o nulo gaussiano da seção 7 com janelas de 1 hora; a razão dentro ÷ total da partição por período contra o nulo do k-means com K = 2 |
+| A11 | Dois relógios | mínimos quadrados (`np.linalg.lstsq`) com as dummies das janelas e dos eventos centradas em cada pregão; bootstrap estratificado por período; validação deixando um pregão de fora |
+| A12 | Resto do dia | médias das colunas com `np.nanmean`; pesos do HAR das janelas por mínimos quadrados sem intercepto, com as médias das colunas sem o próprio pregão; `preencher_matriz(X, 1)`, em paralelo (`joblib`) |
 
 **Bibliotecas.** scikit-learn 1.9.1, scipy 1.16.3, joblib 1.6.0, numpy 2.5.5, pandas 2.3.3, matplotlib 3.11.2. Sementes fixas em todos os sorteios. Os processos paralelos rodam com uma linha de execução cada (`OMP_NUM_THREADS=1`).
 
 **Verificações feitas.**
 - `tests/test_nao_supervisionado.py`: o log da volatilidade por janela; o retorno que atravessa a pausa fora da conta; a janela sem formação de preço vazia; o relógio trocado por pregão; o preenchimento que recupera uma matriz de posto baixo e, com M = 0, devolve as médias das colunas; o ARI contra permutações igual ao `adjusted_rand_score` do scikit-learn.
+- `tests/test_nao_supervisionado.py` também confere as metades de minutos pares e ímpares de `matriz_dias`.
 - A PCA pelos autovetores dá a mesma PVE e as mesmas direções que o `PCA` do scikit-learn, nos minutos e nos pregões.
+- Às 12h, a previsão do resto do dia (A12) reproduz os números da tarde de A4 para o nível do dia e o posto 1.
 - Os p-valores de permutação pela versão vetorizada do ARI são iguais aos do laço com o `adjusted_rand_score`. Como o ARI assume poucos valores, os empates entram no p.
 - O k-means com 200 inícios chega ao mesmo ótimo que com 1.000 inícios em todos os casos com K de 2 a 4, nas duas representações e nos dois ativos.
 - Todas as escolhas usam só o treino; o teste só entra nas tabelas de resultado. O M escolhido (1) fica no interior da grade de 0 a 5.

@@ -68,6 +68,18 @@ def test_preencher_com_m_zero_usa_as_medias_das_colunas():
     assert voltas == 0
 
 
+
+def test_metades_de_minutos_pares_e_impares():
+    # janela de 6 minutos: os retornos das 09:02 e 09:04 (pares) e das 09:01, 09:03 e 09:05 (ímpares)
+    ret = [1e-4, -2e-4, 3e-4, 1e-4, -1e-4]
+    c = 100 * np.exp(np.cumsum([0] + ret))
+    b = barras("2026-11-02", ["09:00", "09:01", "09:02", "09:03", "09:04", "09:05"], c)
+    bps = 1e4 * np.array(ret)
+    pares = matriz_dias(b, largura=6, inicio="09:00", fim="09:06", paridade=0)
+    impares = matriz_dias(b, largura=6, inicio="09:00", fim="09:06", paridade=1)
+    np.testing.assert_allclose(pares.iloc[0, 0], log_vol(bps[1], bps[3]), atol=1e-9)
+    np.testing.assert_allclose(impares.iloc[0, 0], log_vol(bps[0], bps[2], bps[4]), atol=1e-9)
+
 def test_ari_das_permutacoes_igual_ao_do_scikit_learn():
     rng = np.random.default_rng(0)
     a, b = rng.integers(0, 2, 22), rng.integers(5, 8, 22)
