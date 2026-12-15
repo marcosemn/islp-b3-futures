@@ -34,7 +34,7 @@ No WIN, sim. A diferença entre a volatilidade da meia hora da abertura de Nova 
 Dão as estimativas certas e prometem precisão demais. O bootstrap da PCA com minutos sorteados dá um erro-padrão da PVE da 1ª componente de 0,4261 ponto no WDO, contra 3,0517 com pregões inteiros. Na escolha de M, as entradas sorteadas prometem um erro de 0,0812, e o teste entrega 0,1329, perto dos 0,1350 prometidos pelas tardes inteiras. Os grupos de minutos se repetem com ARI de 0,858 entre metades de minutos e de 0,120 entre metades de pregões ([A1](#a1-componentes-principais-das-features-dos-minutos-notebook-seção-1), [A4](#a4-preenchimento-de-matrizes-notebook-seção-4) e [A8](#a8-grupos-de-minutos-notebook-seção-8)).
 
 **10. Quanto da forma de cada meia hora é ruído de medição?**
-Mais de um terço: 36,547% no WDO e 39,171% no WIN, em janelas de 30 minutos. Medida duas vezes, com os retornos dos minutos pares e com os dos ímpares, a forma tem confiabilidade mediana de 0,635 e 0,608; o nível do dia, 0,984 e 0,982. Com janelas de 1 hora, a forma sobe para 0,806 e 0,759, e ainda nenhum agrupamento passa do nulo ([A10](#a10-o-ruído-de-medição-da-forma-do-dia-notebook-seção-10)).
+Mais de um terço, na meia hora mediana: 36,547% no WDO e 39,171% no WIN, em janelas de 30 minutos. Medida duas vezes, com os retornos dos minutos pares e com os dos ímpares, a forma tem confiabilidade mediana de 0,635 e 0,608; o nível do dia, 0,984 e 0,982. Com janelas de 1 hora, a forma sobe para 0,806 e 0,759, e ainda nenhum agrupamento passa do nulo ([A10](#a10-o-ruído-de-medição-da-forma-do-dia-notebook-seção-10)).
 
 **11. A cada hora do pregão, quanto se prevê da volatilidade do resto do dia?**
 No WDO, bastante; no WIN, quase nada. A melhor previsão é o "HAR das janelas", que soma às médias das colunas o desvio da última meia hora e o desvio médio do dia até ali, com pesos do treino. Na média das previsões feitas das 10h às 16h, o R² contra as médias das colunas é de 51,31% na próxima meia hora e de 29,85% no resto do dia no WDO (erros-padrão de 13,19 e 13,79 pontos), e de 13,57% e 4,75% no WIN, dentro do erro ([A12](#a12-a-previsão-do-resto-do-dia-a-cada-hora-notebook-seção-12)).
@@ -54,9 +54,9 @@ No WDO, bastante; no WIN, quase nada. A melhor previsão é o "HAR das janelas",
 9. **Validação do agrupamento:** nulo gaussiano com 200 conjuntos de 22 pregões sorteados de uma normal com a média e a covariância reais, com o mesmo k-means (5 inícios) nos dados reais e nos do nulo; estabilidade com 200 reamostras de pregões; validação externa pelo ARI com a divisão outubro × novembro, com 5.000 permutações dos rótulos.
 10. **Grupos de minutos:** k-means nas 40 features que não são o horário (as 48 menos minuto, as 6 faixas de horário e minuto_ny), padronizadas.
 11. **Relógio de Nova York:** atraso de 60 minutos em relação a Brasília até 30/10 e de 120 depois de 01/11, quando os EUA saem do horário de verão. O teste de permutação entre outubro e novembro é bicaudal, com 5.000 permutações dos pregões.
-12. **Ruído de medição:** cada janela medida com os retornos dos minutos pares e com os dos ímpares, nos 21 pregões de treino sem 26/10; a confiabilidade é a correlação entre as metades levada à medida inteira pela fórmula de Spearman-Brown, 2ρ/(1 + ρ). O teste de grupos com janelas de 1 hora repete o da seção 7 (200 conjuntos gaussianos, 5.000 permutações).
+12. **Ruído de medição:** cada janela medida com os retornos dos minutos pares e com os dos ímpares, nos 21 pregões de treino sem 26/10; a confiabilidade é a correlação entre as metades levada à medida inteira pela fórmula de Spearman-Brown, 2ρ/(1 + ρ). O teste de grupos com janelas de 1 hora (10 janelas; a última, das 18h às 18h30, tem meia hora) repete o da seção 7 nos 22 pregões de treino, com 26/10 preenchido pelo posto 1 (200 conjuntos gaussianos, 5.000 permutações).
 13. **Os dois relógios:** a forma de cada pregão (o log da volatilidade menos a média do dia) como um perfil livre no relógio de Brasília mais quatro eventos de Nova York escolhidos antes de olhar os dados (8h30, 9h30, 10h e 15h30 de lá), por mínimos quadrados, com erros-padrão de 1.000 reamostras de pregões dentro de cada período. Modelos comparados pela validação deixando um pregão de fora (21 pregões de treino) e no teste.
-14. **A previsão do resto do dia:** às 10h, 11h, …, 16h, o log da volatilidade de cada meia hora que falta, a partir das médias das colunas dos pregões anteriores. Os pesos do HAR das janelas vêm do treino, com as médias das colunas dos outros pregões de treino. O teste segue a ordem dos pregões, com todos os anteriores, e o erro-padrão vem de 2.000 reamostras dos 10 pregões de teste.
+14. **A previsão do resto do dia:** às 10h, 11h, …, 16h, o log da volatilidade de cada meia hora que falta, a partir das médias das colunas dos pregões anteriores. Os pesos do HAR das janelas vêm dos 21 pregões de treino sem 26/10, com as médias das colunas dos outros pregões de treino. O teste segue a ordem dos pregões, com todos os anteriores, e o erro-padrão vem de 2.000 reamostras dos 10 pregões de teste.
 
 ---
 
@@ -169,10 +169,10 @@ No WDO, bastante; no WIN, quase nada. A melhor previsão é o "HAR das janelas",
 | | WDO, Brasília (10h30 − 11h30) | WDO, Nova York (9h30 − 10h30) | WIN, Brasília (10h30 − 11h30) | WIN, Nova York (9h30 − 10h30) |
 |---|---|---|---|---|
 | Outubro | 0,107 | 0,107 | 0,352 | 0,352 |
-| Novembro | −0,036 | 0,21 | −0,167 | 0,471 |
+| Novembro | −0,036 | 0,210 | −0,167 | 0,471 |
 | Teste | 0,117 | 0,201 | 0,052 | 0,383 |
 | Outubro − novembro | 0,143 | −0,104 | 0,519 | −0,119 |
-| p, permutação | 0,235 | 0,35 | nenhuma de 5.000 | 0,221 |
+| p, permutação | 0,235 | 0,350 | nenhuma de 5.000 | 0,221 |
 | Pregões de novembro com contraste > 0 | 5 de 13 | 10 de 13 | 2 de 13 | 12 de 13 |
 
 - **No WIN, a agitação depois das 10h segue o relógio de Nova York,** e o efeito se mantém no teste. No WDO, o efeito é menor e não muda com o período.
@@ -190,7 +190,7 @@ No WDO, bastante; no WIN, quase nada. A melhor previsão é o "HAR das janelas",
 | WIN | 60 | 0,974 | 0,759 | 0,044 | 0,881 | 24,058 |
 
 - **O nível é a média de 19 janelas, e os erros se cancelam; cada janela, sozinha, não.** Por isso a única estrutura clara dos pregões é o nível (A3).
-- **Com janelas de 1 hora, os grupos continuam sem passar do nulo** (p de 0,390 a 1,000), mas, no WIN, o k-means com nível e forma separa outubro de novembro com ARI de 0,508 (K = 2) e 0,464 (K = 3), e nenhuma das 5.000 permutações chega lá. É mais uma variação entre muitas (A7), escolhida antes de ver o resultado, pelo ruído.
+- **Com janelas de 1 hora, os grupos continuam sem passar do nulo** (p de 0,390 a 1,000), mas, no WIN, o k-means com nível e forma separa outubro de novembro com ARI de 0,508 (K = 2) e 0,464 (K = 3), e nenhuma das 5.000 permutações chega lá. A janela de 1 hora foi escolhida antes de ver o resultado, para reduzir o ruído, e não procurada entre as variações de A7; mesmo assim, a partição não passa do nulo, e o corte coincide só em parte com o período.
 - **O teste de grupos não vê uma diferença do tamanho da de outubro × novembro:** como partição, a divisão por período tem razão entre a variação dentro dos grupos e a total de 0,917 (WDO) e 0,769 (WIN), com nível e forma em janelas de 30 minutos, contra uma mediana de 0,558 e 0,576 do k-means em dados gaussianos sem grupos. Em todos os 200 conjuntos do nulo, nas duas representações e nas duas larguras, o k-means separa mais que a divisão por período.
 
 ![Confiabilidade da forma em cada meia hora](../figures/ch12_ruido.png)
@@ -226,7 +226,7 @@ R² no teste contra as médias das colunas (%), na média das previsões das 10h
 | WIN | próxima meia hora | 13,57 (11,55) | 2,16 (11,68) | 2,00 (10,80) | −7,98 (18,71) |
 | WIN | resto do dia | 4,75 (5,23) | −2,44 (7,14) | −4,21 (8,82) | −10,19 (10,98) |
 
-- **A memória curta serve para a próxima meia hora; para o resto do dia, pesa o nível:** os pesos do HAR das janelas, no WDO, são de 0,418 para a última meia hora e 0,386 para o desvio médio do dia na próxima meia hora, e de 0,152 e 0,58 nas seguintes.
+- **A memória curta serve para a próxima meia hora; para o resto do dia, pesa o nível:** os pesos do HAR das janelas, no WDO, são de 0,418 para a última meia hora e 0,386 para o desvio médio do dia na próxima meia hora, e de 0,152 e 0,580 nas seguintes.
 - **No WDO, o nível do dia já se conhece às 10h:** o R² do resto do dia com o HAR das janelas é de 44,79% às 10h e cai até 19,00% às 16h. No WIN, a primeira hora engana: às 10h, o nível do dia dá R² de −44,61% no resto do dia.
 - **Às 12h, os números conferem com A4:** o nível do dia e o posto 1 dão 33,89% e 27,69% no resto do dia do WDO.
 
@@ -258,8 +258,7 @@ R² no teste contra as médias das colunas (%), na média das previsões das 10h
 **Bibliotecas.** scikit-learn 1.9.1, scipy 1.16.3, joblib 1.6.0, numpy 2.5.5, pandas 2.3.3, matplotlib 3.11.2. Sementes fixas em todos os sorteios. Os processos paralelos rodam com uma linha de execução cada (`OMP_NUM_THREADS=1`).
 
 **Verificações feitas.**
-- `tests/test_nao_supervisionado.py`: o log da volatilidade por janela; o retorno que atravessa a pausa fora da conta; a janela sem formação de preço vazia; o relógio trocado por pregão; o preenchimento que recupera uma matriz de posto baixo e, com M = 0, devolve as médias das colunas; o ARI contra permutações igual ao `adjusted_rand_score` do scikit-learn.
-- `tests/test_nao_supervisionado.py` também confere as metades de minutos pares e ímpares de `matriz_dias`.
+- `tests/test_nao_supervisionado.py`: o log da volatilidade por janela; o retorno que atravessa a pausa fora da conta; a janela sem formação de preço vazia; o relógio trocado por pregão; o preenchimento que recupera uma matriz de posto baixo e, com M = 0, devolve as médias das colunas; as metades de minutos pares e ímpares; o ARI contra permutações igual ao `adjusted_rand_score` do scikit-learn.
 - A PCA pelos autovetores dá a mesma PVE e as mesmas direções que o `PCA` do scikit-learn, nos minutos e nos pregões.
 - Às 12h, a previsão do resto do dia (A12) reproduz os números da tarde de A4 para o nível do dia e o posto 1.
 - Os p-valores de permutação pela versão vetorizada do ARI são iguais aos do laço com o `adjusted_rand_score`. Como o ARI assume poucos valores, os empates entram no p.
