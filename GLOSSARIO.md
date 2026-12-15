@@ -538,7 +538,7 @@ Gerar muitos conjuntos de dados artificiais de um modelo conhecido e aplicar o m
 - **Aqui:** 300 séries GARCH de 2.000 passos mostram que o bootstrap comum cobre 58% no nível de volatilidade, e os blocos de 200 passos, 89%.
 
 ### Teste de permutação (*permutation test*)
-Um teste de hipótese sem fórmula. Se os rótulos dos grupos não importassem (a hipótese nula), qualquer redistribuição deles entre as observações seria igualmente provável. Calcula-se a estatística (por exemplo, a diferença de médias) em todas as redistribuições possíveis, ou em milhares sorteadas, e o p-valor é a fração delas com estatística pelo menos tão extrema quanto a observada. Não supõe distribuição normal, mas exige que as unidades permutadas sejam trocáveis sob a nula. Com dados dependentes, permuta-se a unidade que pode ser tratada como independente: aqui, o pregão inteiro, e não o minuto.
+Um teste de hipótese sem fórmula. Se os rótulos dos grupos não importassem (a hipótese nula), qualquer redistribuição deles entre as observações seria igualmente provável. Calcula-se a estatística (por exemplo, a diferença de médias) em todas as redistribuições possíveis, ou em milhares sorteadas, e o p-valor é a fração delas com estatística pelo menos tão extrema quanto a observada. Não supõe distribuição normal, mas exige que as unidades permutadas sejam trocáveis sob a nula. Com dados dependentes, permuta-se a unidade que pode ser tratada como independente: aqui, o pregão inteiro, e não o minuto. O passo a passo do livro e o uso com testes múltiplos estão no [cap. 13](#p-valor-por-reamostragem-re-sampling-p-value).
 - **Aqui:** no [cap. 7](notebooks/ch07_beyond_linearity.ipynb) (seção 9), cada pregão vira um número (a agitação relativa das 10h30 às 11h30 menos a das 11h30 às 12h30). As 203.490 divisões dos pregões do treino em 8 "antes" e 13 "depois" da mudança de horário dos EUA dão p-valor de 0,00001 no WIN.
 
 ### Carteira de variância mínima (*minimum variance portfolio*)
@@ -1397,6 +1397,20 @@ O procedimento padrão para controlar a [FDR](#taxa-de-falsas-descobertas-false-
 - **Diferente do Holm:** o [Holm](#método-de-holm-holms-method) anda dos menores p-valores para os maiores e **para no primeiro** que falha (*step-down*). O Benjamini-Hochberg procura o **último** que passa (*step-up*), e o corte cresce na proporção de j, não como α/(m + 1 − j). O resultado são muito mais rejeições.
 - **O exemplo das aulas:** com 2.000 hipóteses e nível 0,1, o Bonferroni (corte 0,1/2.000 = 0,00005) não rejeita nada; o Benjamini-Hochberg rejeita os pontos azuis: todos até o último que fica abaixo da reta laranja, inclusive os primeiros, que ficam acima dela. É o efeito do *step-up*.
 - **No Python:** `multipletests(pvalores, alpha=q, method="fdr_bh")`, que o laboratório do livro usa; devolve as decisões e os p-valores ajustados, o menor q em que cada hipótese seria rejeitada.
+
+### P-valor por reamostragem (*re-sampling p-value*)
+Quando não se conhece a distribuição nula teórica da estatística de teste, ela pode ser construída a partir dos próprios dados. No t de duas amostras, $T = \frac{\hat\mu_X - \hat\mu_Y}{s\sqrt{1/n_X + 1/n_Y}}$, a teoria diz que T é aproximadamente N(0, 1) sob $H_0: E(X) = E(Y)$ **se $n_X$ e $n_Y$ forem grandes**. Com amostras pequenas ou dados muito assimétricos, essa aproximação falha, e a saída é o [teste de permutação](#teste-de-permutação-permutation-test):
+1. calcula-se T nos dados originais;
+2. para b = 1, …, B (por exemplo, 10.000): embaralham-se as $n_X + n_Y$ observações, as primeiras $n_X$ viram o grupo X e as restantes o grupo Y, e calcula-se $T^{*b}$;
+3. o p-valor bilateral é a fração das estatísticas reamostradas pelo menos tão extremas quanto a original: $\frac{1}{B}\sum_b I(|T^{*b}| \ge |T|)$.
+- **A lógica:** se H₀ for verdadeira (mais precisamente, se X e Y tiverem a mesma distribuição), os rótulos são intercambiáveis, e cada embaralhamento produz uma estatística tão plausível quanto a original. Os $T^{*b}$ formam a distribuição nula.
+- **Exemplo da lista:** se 985 de 1.000 estatísticas $T^{*b}$ ficam entre −T e +T, as outras 15 são pelo menos tão extremas quanto T, e o p-valor bilateral é 15/1.000 = 1,5%.
+- **Ruído e B:** o p-valor reamostrado é uma estimativa de Monte Carlo, com erro-padrão de cerca de $\sqrt{p(1-p)/B}$ (ver [número de reamostragens](#número-de-reamostragens-b-ruído-de-monte-carlo-e-semente-seed)). Com testes múltiplos, os cortes ficam minúsculos (0,05/100 = 0,0005 no Bonferroni), e B precisa ser grande o bastante para que p-valores desse tamanho possam aparecer: com B = 1.000, o menor p-valor possível é 0,001. É comum usar $(1 + \#\{|T^{*b}| \ge |T|\})/(B + 1)$, que nunca dá zero.
+
+### FDR por reamostragem (*re-sampling approach to the FDR*)
+A reamostragem também permite estimar a [FDR](#taxa-de-falsas-descobertas-false-discovery-rate-fdr) sem calcular p-valores. Com m hipóteses, escolhe-se um corte c e rejeitam-se as que têm $|T_j| \ge c$: são **R** rejeições. Para estimar quantas delas seriam falsas (**V**), usa-se a distribuição nula reamostrada: em cada embaralhamento b, contam-se quantas das m estatísticas reamostradas passam do mesmo corte, e tira-se a média sobre os B embaralhamentos, $\hat V = \frac{1}{B}\sum_b \sum_j I(|T_j^{*b}| \ge c)$. A FDR estimada é $\hat V / R$, e o corte c se ajusta até ela chegar ao nível desejado.
+- **A lógica:** nos embaralhamentos, todas as nulas são verdadeiras por construção; o número de estatísticas que passam do corte por acaso estima quantas rejeições falsas o corte produz nos dados reais.
+- **Quando usar:** quando a distribuição nula teórica de cada $T_j$ é duvidosa e calcular m p-valores por permutação seria caro, como nos dados de expressão gênica do livro, com milhares de genes.
 
 ---
 
